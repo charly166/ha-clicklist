@@ -59,6 +59,12 @@ class AddAndLearnTest(unittest.TestCase):
         self.add("1 kg Hack")
         self.assertEqual(len(self.data.items), 2)
 
+    def test_resending_same_client_id_is_idempotent(self):
+        first = self.add("2 Bananen", item_id="c1")
+        again = self.add("2 Bananen", item_id="c1")
+        self.assertEqual(first.item.id, again.item.id)
+        self.assertEqual((len(self.data.items), again.item.qty, again.merged), (1, 2, False))
+
     def test_checked_item_is_reopened(self):
         item = self.add("2 Bananen").item
         ops.check_item(self.data, item.id, T0)

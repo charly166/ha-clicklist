@@ -1,4 +1,5 @@
 /* HA ClickList – Sidebar-Panel (Vanilla Web Component, kein Build-Schritt) */
+import { applyQueue, isConnectionError } from "./lib/queue.js";
 
 const I18N = {
   de: {
@@ -14,6 +15,7 @@ const I18N = {
     loading: "Lädt …", conn_lost: "Verbindung unterbrochen …", shopping: "Einkauf", packing: "Packliste", todo: "To-do",
     units: { pcs: "Stück", pack: "Packung", g: "g", kg: "kg", ml: "ml", l: "l" },
     up: "Nach oben", down: "Nach unten", menu: "Menü", new_list_title: "Neue Liste anlegen",
+    shop: "Einkaufsmodus", just_checked: "Gerade abgehakt", offline: "Offline – Änderungen werden gesendet, sobald die Verbindung steht", syncing: "Sende Änderungen …", pending: "wartet",
     route: "Laufweg", route_hint: "Reihenfolge der Kategorien in dieser Liste (z. B. wie im Laden)", route_reset: "Standardreihenfolge",
     backup: "Sicherung", export: "Sicherung herunterladen", import: "Sicherung einspielen", import_confirm: "Alle aktuellen Daten werden ersetzt. Fortfahren?", imported: "Sicherung eingespielt", merged: "Menge zu vorhandenem Eintrag addiert", reopened: "Eintrag wieder auf die Liste gesetzt",
   },
@@ -30,6 +32,7 @@ const I18N = {
     loading: "Loading …", conn_lost: "Connection lost …", shopping: "Shopping", packing: "Packing", todo: "To-do",
     units: { pcs: "pcs", pack: "pack", g: "g", kg: "kg", ml: "ml", l: "l" },
     up: "Move up", down: "Move down", menu: "Menu", new_list_title: "Create new list",
+    shop: "Shopping mode", just_checked: "Just checked", offline: "Offline – changes are sent when the connection returns", syncing: "Sending changes …", pending: "pending",
     route: "Store route", route_hint: "Order of categories in this list (e.g. as in the store)", route_reset: "Default order",
     backup: "Backup", export: "Download backup", import: "Restore backup", import_confirm: "All current data will be replaced. Continue?", imported: "Backup restored", merged: "Quantity added to existing item", reopened: "Item put back on the list",
   },
@@ -90,6 +93,16 @@ header button:hover { background:rgba(255,255,255,.15); }
 .modal .buttons { display:flex; gap:8px; margin-top:16px; justify-content:flex-end; }
 .modal .check { display:flex; align-items:center; gap:8px; margin-top:12px; font-size:14px; }
 .modal .check input { width:auto; }
+.progress { height:8px; border-radius:4px; background:var(--secondary-background-color); overflow:hidden; margin:10px 0 4px; }
+.progress div { height:100%; background:var(--success-color,#43a047); transition:width .25s; }
+.pcount { font-size:13px; opacity:.7; text-align:right; }
+.shop .row { padding:18px 12px; }
+.shop .chk { width:38px; height:38px; font-size:22px; }
+.shop .name { font-size:20px; }
+.shop .qty { font-size:16px; padding:4px 12px; }
+.shop .ghead { font-size:16px; padding:8px 12px; }
+.row.pending .name::after { content:" ⏳"; font-size:12px; }
+header button.on { background:rgba(255,255,255,.25); }
 .hint { font-size:12px; opacity:.65; margin-bottom:6px; }
 .status { text-align:center; padding:6px; font-size:13px; background:var(--warning-color,#f5a623); color:#000; }
 `;
@@ -106,6 +119,11 @@ class ClickListPanel extends HTMLElement {
     this._offline = false;
     this._suggTimer = null;
     this._built = false;
+    this._queue = JSON.parse(localStorage.getItem("clicklist.queue") || "[]");
+    this._shop = localStorage.getItem("clicklist.shop") === "1";
+    this._eff = null;
+    this._flushing = false;
+    this._wake = null;
   }
 
   set hass(hass) {
@@ -124,10 +142,18 @@ class ClickListPanel extends HTMLElement {
   async _subscribe() {
     this._subscribing = true;
     try {
-      this._unsub = await this._hass.connection.subscribeMessage((snap) => {
+      const conn = this._hass.connection;
+      if (!this._connBound) {
+        this._connBound = true;
+        conn.addEventListener("disconnected", () => { this._offline = true; this._renderStatus(); });
+        conn.addEventListener("ready", () => { this._offline = false; this._flush(); this._renderStatus(); });
+        this._flushTimer = setInterval(() => { if (this._queue.length) this._flush(); }, 10000);
+      }
+      this._unsub = await conn.subscribeMessage((snap) => {
         this._offline = false;
         this._snap = snap;
         this._render();
+        this._flush();
       }, { type: "clicklist/subscribe" });
     } catch (err) {
       console.error("ClickList: subscribe failed", err);
@@ -175,27 +201,89 @@ class ClickListPanel extends HTMLElement {
   }
 
   // ---------- Helpers ----------
+  _data() { return this._eff || this._snap; }
   _list() {
-    const lists = this._snap?.lists || [];
+    const lists = this._data()?.lists || [];
     return lists.find((l) => l.id === this._listId) || lists[0];
   }
-  _cats() { return Object.fromEntries((this._snap?.categories || []).map((c) => [c.id, c])); }
-  _items() { return Object.fromEntries((this._snap?.items || []).map((i) => [i.id, i])); }
+  _cats() { return Object.fromEntries((this._data()?.categories || []).map((c) => [c.id, c])); }
+  _items() { return Object.fromEntries((this._data()?.items || []).map((i) => [i.id, i])); }
   _unitLabel(id) { return this.t.units[id] || id; }
   _typeLabel(type) { return this.t[type] || type; }
 
+  _saveQueue() { localStorage.setItem("clicklist.queue", JSON.stringify(this._queue)); }
+  _enqueue(ops) {
+    this._queue.push(...ops);
+    this._saveQueue();
+    this._render();
+    this._flush();
+  }
+  _newId() {
+    const a = new Uint8Array(16);
+    crypto.getRandomValues(a);
+    return [...a].map((b) => b.toString(16).padStart(2, "0")).join("");
+  }
+  _call(msg, ms = 8000) {
+    return Promise.race([
+      this._hass.callWS(msg),
+      new Promise((_, rej) => setTimeout(() => rej(Object.assign(new Error("timeout"), { name: "TimeoutError" })), ms)),
+    ]);
+  }
+
   async _apply(ops) {
+    ops = ops.map((o) => (o.op === "add" && !o.id ? { ...o, id: this._newId() } : o));
+    // Reihenfolge wahren: solange etwas in der Queue steht, hängt alles hinten an
+    if (this._queue.length || this._offline || this._hass.connection?.connected === false) {
+      this._enqueue(ops);
+      return;
+    }
     try {
-      const res = await this._hass.callWS({ type: "clicklist/apply", ops });
-      const bad = res.results.find((r) => !r.ok);
-      if (bad) this._toast(bad.error);
-      else if (res.results.some((r) => r.merged)) this._toast(this.t.merged);
-      else if (res.results.some((r) => r.reopened)) this._toast(this.t.reopened);
+      const res = await this._call({ type: "clicklist/apply", ops });
+      this._notifyResults(res.results);
       return res.results;
     } catch (err) {
-      this._toast(err.message || String(err));
+      if (isConnectionError(err)) this._enqueue(ops);
+      else this._toast(err.message || String(err));
     }
   }
+
+  _notifyResults(results) {
+    const bad = results.find((r) => !r.ok);
+    if (bad) this._toast(bad.error);
+    else if (results.some((r) => r.merged)) this._toast(this.t.merged);
+    else if (results.some((r) => r.reopened)) this._toast(this.t.reopened);
+  }
+
+  async _flush() {
+    if (this._flushing || !this._queue.length || this._hass?.connection?.connected === false) return;
+    this._flushing = true;
+    const batch = this._queue.slice();
+    try {
+      const res = await this._call({ type: "clicklist/apply", ops: batch });
+      this._queue = this._queue.slice(batch.length);
+      this._saveQueue();
+      const failed = res.results.filter((r) => !r.ok);
+      if (failed.length) this._toast(failed[0].error);
+    } catch (err) {
+      if (!isConnectionError(err)) {  // unbrauchbare Operationen nicht ewig mitschleppen
+        this._queue = this._queue.slice(batch.length);
+        this._saveQueue();
+        this._toast(err.message || String(err));
+      }
+    } finally {
+      this._flushing = false;
+      this._render();
+    }
+  }
+
+  _renderStatus() {
+    const el = this.shadowRoot.querySelector("#status");
+    if (!el) return;
+    const n = this._queue.length, t = this.t;
+    el.innerHTML = this._offline ? `<div class="status">⏳ ${esc(t.offline)}${n ? ` (${n})` : ""}</div>`
+      : n ? `<div class="status">${esc(t.syncing)} (${n})</div>` : "";
+  }
+
   async _manage(action, data = {}) {
     try { return await this._hass.callWS({ type: "clicklist/manage", action, data }); }
     catch (err) { this._toast(err.message || String(err)); }
@@ -210,9 +298,11 @@ class ClickListPanel extends HTMLElement {
     const t = this.t;
     h.innerHTML = `${this._narrow ? `<button id="menu" title="${t.menu}">☰</button>` : ""}
       <h1>${this._view === "settings" ? esc(t.settings) : esc(t.title)}</h1>
+      ${this._view === "settings" ? "" : `<button id="shopbtn" class="${this._shop ? "on" : ""}" title="${esc(t.shop)}">🛒</button>`}
       <button id="toggle" title="${this._view === "settings" ? t.back : t.settings}">${this._view === "settings" ? "✕" : "⚙"}</button>`;
     h.querySelector("#menu")?.addEventListener("click", () =>
       this.dispatchEvent(new CustomEvent("hass-toggle-menu", { bubbles: true, composed: true })));
+    h.querySelector("#shopbtn")?.addEventListener("click", () => this._setShop(!this._shop));
     h.querySelector("#toggle").addEventListener("click", () => {
       this._view = this._view === "settings" ? "list" : "settings";
       this._renderHeader(); this._render();
@@ -225,12 +315,14 @@ class ClickListPanel extends HTMLElement {
     $("#add").placeholder = t.add_ph;
     $("#addbtn").textContent = t.add;
     if (!this._snap) { $("#content").innerHTML = `<div class="empty">${t.loading}</div>`; return; }
+    this._eff = applyQueue(this._snap, this._queue, new Date().toISOString());
+    this._renderStatus();
     const settings = this._view === "settings";
-    $("#addzone").hidden = settings;
+    $("#addzone").hidden = settings || this._shop;
     $("#tabs").hidden = settings;
     if (settings) { $("#content").innerHTML = this._settingsHtml(); this._bindSettings(); return; }
 
-    const lists = this._snap.lists;
+    const lists = this._eff.lists;
     const list = this._list();
     $("#tabs").innerHTML = lists.map((l) =>
       `<button class="tab ${list && l.id === list.id ? "active" : ""}" data-list="${l.id}">${esc(l.name)}</button>`).join("");
@@ -245,23 +337,45 @@ class ClickListPanel extends HTMLElement {
     const row = (it, done) => {
       const c = cats[it.category_id]?.color || "#9E9E9E";
       const q = it.qty === 1 && it.unit_id === "pcs" ? "" : `<span class="qty">${fmtQty(it.qty)} ${esc(this._unitLabel(it.unit_id))}</span>`;
-      return `<div class="row ${done ? "done" : ""}" style="--c:${c}" data-item="${it.id}">
+      return `<div class="row ${done ? "done" : ""} ${it.pending ? "pending" : ""}" style="--c:${c}" data-item="${it.id}">
         <button class="chk" data-check="${it.id}" aria-label="check">${done ? "✓" : ""}</button>
         <div class="name">${esc(it.name)}${it.note ? `<span class="note">${esc(it.note)}</span>` : ""}</div>${q}</div>`;
     };
     let html = "";
+    if (this._shop) {
+      const total = list.view.done.length + list.view.groups.reduce((n, g) => n + g.item_ids.length, 0);
+      const pct = total ? Math.round((list.view.done.length / total) * 100) : 0;
+      html += `<div class="progress"><div style="width:${pct}%"></div></div><div class="pcount">${list.view.done.length} / ${total}</div>`;
+    }
     for (const g of list.view.groups) {
       const c = cats[g.category_id];
       html += `<div class="group" style="--c:${c?.color || "#9E9E9E"}"><div class="ghead"><span>${esc(c?.name || "")}</span></div>
         ${g.item_ids.map((id) => items[id]).filter(Boolean).map((it) => row(it, false)).join("")}</div>`;
     }
     if (!list.view.groups.length) html += `<div class="empty">${t.empty}</div>`;
-    if (list.view.done.length) {
+    if (this._shop && list.view.done.length) {
+      html += `<div class="donehead"><span>${esc(t.just_checked)}</span></div><div class="group">${list.view.done.slice(0, 5).map((id) => items[id]).filter(Boolean).map((it) => row(it, true)).join("")}</div>`;
+    } else if (list.view.done.length) {
       html += `<div class="donehead" data-toggle-done><span>${this._doneOpen ? "▾" : "▸"} ${esc(t.done)} (${list.view.done.length})</span>
         ${this._doneOpen ? `<button class="btn small secondary" data-clear-done>${esc(t.clear_done)}</button>` : ""}</div>`;
       if (this._doneOpen) html += `<div class="group">${list.view.done.map((id) => items[id]).filter(Boolean).map((it) => row(it, true)).join("")}</div>`;
     }
+    $("#content").className = this._shop ? "shop" : "";
     $("#content").innerHTML = html;
+  }
+
+  _setShop(on) {
+    this._shop = on;
+    localStorage.setItem("clicklist.shop", on ? "1" : "0");
+    this._wakeLock(on);
+    this._renderHeader();
+    this._render();
+  }
+  async _wakeLock(on) {
+    try {
+      if (on && navigator.wakeLock) this._wake = await navigator.wakeLock.request("screen");
+      else if (this._wake) { await this._wake.release(); this._wake = null; }
+    } catch (_) { /* braucht https; optional */ }
   }
 
   _onContentClick(e) {
@@ -275,7 +389,11 @@ class ClickListPanel extends HTMLElement {
       return;
     }
     const row = e.target.closest("[data-item]");
-    if (row) this._editDialog(row.dataset.item);
+    if (!row) return;
+    if (this._shop) {
+      const it = this._items()[row.dataset.item];
+      if (it) this._apply([{ op: it.checked ? "uncheck" : "check", item_id: it.id }]);
+    } else this._editDialog(row.dataset.item);
   }
 
   // ---------- Add / Suggest ----------
@@ -318,8 +436,8 @@ class ClickListPanel extends HTMLElement {
     const list = this._list();
     if (!it || !list) return;
     const t = this.t;
-    const cats = (this._snap.categories).filter((c) => c.type === list.type);
-    const units = this._snap.units;
+    const cats = (this._data().categories).filter((c) => c.type === list.type);
+    const units = this._data().units;
     const step = (units.find((u) => u.id === it.unit_id)?.step) || 1;
     const modal = this.shadowRoot.querySelector("#modal");
     modal.innerHTML = `<div class="overlay"><div class="modal">

@@ -71,6 +71,8 @@ def add_item(
     note: str | None = None, item_id: str | None = None,
 ) -> AddResult:
     lst = _list(data, list_id)
+    if item_id and item_id in data.items:  # erneutes Senden (Offline-Queue): idempotent
+        return AddResult(data.items[item_id])
     parsed: ParsedEntry = parse_entry(text)
     product, created = learning.resolve_product(data, lst.type, parsed, now)
     use_qty = qty if qty is not None else (parsed.qty if parsed.qty is not None else product.default_qty)

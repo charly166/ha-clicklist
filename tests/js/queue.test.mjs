@@ -1,0 +1,69 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { applyQueue, buildView, isConnectionError } from "../../custom_components/clicklist/frontend/lib/queue.js";
+
+const cats = [
+  { id: "c1", type: "shopping", name: "Obst", sort: 0, default_key: "produce" },
+  { id: "c2", type: "shopping", name: "Milch", sort: 1, default_key: "dairy" },
+  { id: "c9", type: "shopping", name: "Sonstiges", sort: 2, default_key: "other" },
+];
+const item = (id, name, cat, extra = {}) => ({ id, list_id: "L", name, category_id: cat, qty: 1, unit_id: "pcs", checked: false, ...extra });
+const snap = () => {
+  const items = [item("a", "Apfel", "c1"), item("m", "Milch", "c2"), item("d", "Brot", "c9", { checked: true, checked_at: "2026-01-01T00:00:00Z" })];
+  const list = { id: "L", type: "shopping", category_order: [] };
+  return { lists: [{ ...list, view: buildView(list, items, cats) }], categories: cats, items };
+};
+const view = (s) => s.lists[0].view;
+
+test("buildView groups by category order and separates done", () => {
+  const v = view(snap());
+  assert.deepEqual(v.groups.map((g) => g.category_id), ["c1", "c2"]);
+  assert.deepEqual(v.done, ["d"]);
+});
+
+test("custom route order wins", () => {
+  const s = snap();
+  s.lists[0].category_order = ["c2"];
+  const v = buildView(s.lists[0], s.items, cats);
+  assert.deepEqual(v.groups.map((g) => g.category_id), ["c2", "c1"]);
+});
+
+test("check / uncheck / delete are applied locally", () => {
+  const s = applyQueue(snap(), [{ op: "check", item_id: "a" }, { op: "uncheck", item_id: "d" }, { op: "delete", item_id: "m" }], "now");
+  assert.deepEqual(view(s).groups.map((g) => g.item_ids), [["d"]]);
+  assert.deepEqual(view(s).done, ["a"]);
+});
+
+test("offline add becomes a pending item in 'other' with parsed quantity", () => {
+  const s = applyQueue(snap(), [{ op: "add", id: "x1", list_id: "L", text: "3 bananen" }], "now");
+  const it = s.items.find((i) => i.id === "x1");
+  assert.equal(it.pending, true);
+  assert.equal(it.name, "Bananen");
+  assert.equal(it.qty, 3);
+  assert.equal(it.category_id, "c9");
+});
+
+test("add already confirmed by the server is not duplicated", () => {
+  const base = snap();
+  base.items.push(item("x1", "Bananen", "c1"));
+  const s = applyQueue(base, [{ op: "add", id: "x1", list_id: "L", text: "Bananen" }], "now");
+  assert.equal(s.items.filter((i) => i.id === "x1").length, 1);
+});
+
+test("clear_checked and update", () => {
+  const s = applyQueue(snap(), [{ op: "clear_checked", list_id: "L" }, { op: "update", item_id: "a", qty: 4, note: "bio" }], "now");
+  assert.equal(s.items.length, 2);
+  assert.deepEqual(s.items.find((i) => i.id === "a").qty, 4);
+  assert.equal(s.items.find((i) => i.id === "a").note, "bio");
+});
+
+test("empty queue returns the same snapshot object", () => {
+  const s = snap();
+  assert.equal(applyQueue(s, [], "now"), s);
+});
+
+test("connection error detection", () => {
+  assert.ok(isConnectionError({ code: 3 }));
+  assert.ok(isConnectionError(3));
+  assert.ok(!isConnectionError({ code: "invalid", message: "x" }));
+});
