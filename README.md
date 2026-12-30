@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/logo.png" alt="HA ClickList – Listen einfach verwaltet" width="480"></p>
+<p align="center"><img src="docs/logo.webp" alt="HA ClickList – Listen einfach verwaltet" width="480"></p>
 
 # HA ClickList
 
