@@ -60,3 +60,10 @@ def parse_entry(text: str) -> ParsedEntry:
             return ParsedEntry(m.group("name").strip(), _to_float(m.group("num")), unit)
 
     return ParsedEntry(text)
+
+
+def parse_for_type(type_: str, text: str) -> ParsedEntry:
+    """Einkauf kennt Mengen im Text; Packlisten und To-dos behandeln den ganzen Text als Namen."""
+    if type_ == "shopping":
+        return parse_entry(text)
+    return ParsedEntry(" ".join(text.split()))

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.0
+- Packlisten: Bereichs-Umschalter Einkauf | Packliste im Panel, eigene Kategorien (Kleidung, Hygiene, Elektronik, Dokumente), keine Mengen, Fortschrittsanzeige
+- Optionales Personen-Feld pro Liste (Filter, Zuordnung beim Hinzufügen und Bearbeiten)
+- Liste zurücksetzen statt aufräumen; Vorlagen speichern, umbenennen, löschen und neue Listen daraus anlegen
+- Doppelte Einträge in Packlisten werden nicht erneut angelegt
+
 ## 0.5.1
 - Mengen-Stepper (− / Menge / +) neben dem Produktfeld in Panel und Card, Einheit per Antippen wählbar
 - Stepper wird aus dem Produktgedächtnis vorbelegt; Menge im Text („3 Bananen") hat Vorrang

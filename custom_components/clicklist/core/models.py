@@ -69,6 +69,7 @@ class ClickList(_Model):
     category_order: list[str] = field(default_factory=list)
     hidden_categories: list[str] = field(default_factory=list)
     cleanup_days: int = 7
+    persons: list[str] = field(default_factory=list)
     created_at: str = ""
 
 
@@ -82,12 +83,24 @@ class Item(_Model):
     unit_id: str = "pcs"
     product_id: str | None = None
     note: str | None = None
+    person: str | None = None
     checked: bool = False
     added_by: str | None = None
     checked_by: str | None = None
     added_at: str = ""
     checked_at: str | None = None
     updated_at: str = ""
+
+
+@dataclass
+class Template(_Model):
+    """Vorlage für Packlisten: Gegenstände (Name, Kategorie, Person, Notiz), keine Mengen."""
+
+    id: str
+    type: str
+    name: str
+    items: list[dict[str, Any]] = field(default_factory=list)
+    persons: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -100,6 +113,7 @@ class Data:
     lists: dict[str, ClickList] = field(default_factory=dict)
     items: dict[str, Item] = field(default_factory=dict)
     deleted_defaults: dict[str, list[str]] = field(default_factory=dict)
+    templates: dict[str, Template] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -109,6 +123,7 @@ class Data:
             "lists": [x.to_dict() for x in self.lists.values()],
             "items": [i.to_dict() for i in self.items.values()],
             "deleted_defaults": self.deleted_defaults,
+            "templates": [t.to_dict() for t in self.templates.values()],
         }
 
     @classmethod
@@ -123,4 +138,5 @@ class Data:
             lists=load(ClickList, "lists"),
             items=load(Item, "items"),
             deleted_defaults={k: list(v) for k, v in raw.get("deleted_defaults", {}).items()},
+            templates=load(Template, "templates"),
         )

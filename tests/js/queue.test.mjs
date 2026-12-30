@@ -76,3 +76,21 @@ test("offline add uses the stepper hint when the text has no quantity", () => {
   const it2 = t.items.find((i) => i.id === "h2");
   assert.deepEqual([it2.qty, it2.unit_id], [3, "pcs"]);
 });
+
+test("offline add on a packing list ignores quantities, keeps the person and skips duplicates", () => {
+  const base = snap();
+  base.lists = [...base.lists, { id: "P", type: "packing", name: "Urlaub", category_order: [], hidden_categories: [] }];
+  base.categories = [...base.categories, { id: "pc", type: "packing", default_key: "other", name: "Sonstiges", sort: 0 }];
+  const s = applyQueue(base, [{ op: "add", id: "p1", list_id: "P", text: "3 Hemden", person: "Kinder", hint_qty: 5, hint_unit: "kg" }], "now");
+  const it = s.items.find((i) => i.id === "p1");
+  assert.deepEqual([it.name, it.qty, it.unit_id, it.person], ["3 Hemden", 1, "pcs", "Kinder"]);
+  const t = applyQueue(s, [{ op: "add", id: "p2", list_id: "P", text: "3 hemden", person: "Kinder" }], "now");
+  assert.equal(t.items.filter((i) => i.list_id === "P").length, 1);
+});
+
+test("offline reset_list unchecks all items of the list", () => {
+  const base = snap();
+  base.items = base.items.map((i) => ({ ...i, checked: true, checked_at: "t" }));
+  const s = applyQueue(base, [{ op: "reset_list", list_id: "L" }], "now");
+  assert.ok(s.items.filter((i) => i.list_id === "L").every((i) => !i.checked));
+});

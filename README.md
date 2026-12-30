@@ -8,6 +8,10 @@ Lists for Home Assistant: shopping lists today, packing lists and to-dos next. L
 
 > **Status:** early release. Shopping lists are ready to use; packing lists and to-do lists are planned.
 
+## Packing lists
+
+Switch to **Packing** at the top of the panel: separate categories (clothing, hygiene, electronics, documents), no quantities, a progress bar, optional people per list (filter and assignment), **Reset** instead of cleanup and reusable **templates** (settings → save a packing list as template, create new lists from it).
+
 ## Features
 - **Several shopping lists**, each exposed as a native `todo` entity (works with Assist, automations, Alexa via the HA to-do list)
 - **Product memory:** every product remembers its category and unit – bananas in pieces, mince in grams. Corrections are learned.

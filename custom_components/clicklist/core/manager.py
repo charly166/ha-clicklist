@@ -68,8 +68,14 @@ class Manager:
 
     # ---------- Listen ----------
 
-    def create_list(self, type_: str, name: str, **extra) -> ClickList:
-        lst = ops.create_list(self.data, type_, name, self._clock(), lang=self.lang, **extra)
+    def create_list(self, type_: str, name: str, template_id: str | None = None, **extra) -> ClickList:
+        if template_id:
+            lst = ops.create_list_from_template(self.data, template_id, name, self._clock(), lang=self.lang)
+            if lst.type != type_:
+                ops.delete_list(self.data, lst.id)
+                raise ClickListError("Vorlage passt nicht zum Bereich")
+        else:
+            lst = ops.create_list(self.data, type_, name, self._clock(), lang=self.lang, **extra)
         self._changed(lst.id, lists=True)
         return lst
 
@@ -83,6 +89,8 @@ class Manager:
 
     def update_list(self, list_id: str, **changes) -> ClickList:
         lst = self.get_list(list_id)
+        if "persons" in changes:
+            ops.set_persons(self.data, list_id, changes["persons"], self._clock())
         for key in ("color", "icon", "category_order", "hidden_categories", "cleanup_days"):
             if key in changes:
                 setattr(lst, key, changes[key])
@@ -125,6 +133,11 @@ class Manager:
         for list_id in touched:
             self._changed(list_id)
 
+    def reset_list(self, list_id: str) -> int:
+        n = ops.reset_list(self.data, list_id, self._clock())
+        self._changed(list_id)
+        return n
+
     def clear_checked(self, list_id: str) -> int:
         n = ops.clear_checked(self.data, list_id)
         self._changed(list_id)
@@ -135,6 +148,22 @@ class Manager:
         if n:
             self._changed(None)
         return n
+
+    # ---------- Vorlagen ----------
+
+    def save_template(self, list_id: str, name: str):
+        tpl = ops.save_template(self.data, list_id, name)
+        self._changed(None)
+        return tpl
+
+    def rename_template(self, template_id: str, name: str):
+        tpl = ops.rename_template(self.data, template_id, name)
+        self._changed(None)
+        return tpl
+
+    def delete_template(self, template_id: str) -> None:
+        ops.delete_template(self.data, template_id)
+        self._changed(None)
 
     # ---------- Kategorien ----------
 
@@ -171,5 +200,6 @@ class Manager:
         self.data.lists = new.lists
         self.data.items = new.items
         self.data.deleted_defaults = new.deleted_defaults
+        self.data.templates = new.templates
         self.ensure_initial()
         self._changed(None, lists=True)

@@ -8,6 +8,10 @@ Listen für Home Assistant: heute Einkaufslisten, als Nächstes Packlisten und T
 
 > **Status:** früher Release. Einkaufslisten sind nutzbar; Packlisten und To-do-Listen sind geplant.
 
+## Packlisten
+
+Oben im Panel auf **Packliste** umschalten: eigene Kategorien (Kleidung, Hygiene, Elektronik, Dokumente), keine Mengen, Fortschrittsbalken, optionale Personen pro Liste (Filter und Zuordnung), **Zurücksetzen** statt Aufräumen und wiederverwendbare **Vorlagen** (Einstellungen → Packliste als Vorlage speichern, neue Listen daraus anlegen).
+
 ## Funktionen
 - **Mehrere Einkaufslisten**, jede als native `todo`-Entity (funktioniert mit Assist, Automationen, Alexa über die HA-To-do-Liste)
 - **Produktgedächtnis:** Jedes Produkt merkt sich Kategorie und Einheit – Bananen in Stück, Hack in Gramm. Korrekturen werden gelernt.

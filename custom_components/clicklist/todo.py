@@ -19,7 +19,7 @@ from .const import DOMAIN, SIGNAL_LISTS, SIGNAL_UPDATED
 from .core.format import format_summary
 from .core.manager import Manager
 from .core.models import ClickListError
-from .core.parser import parse_entry
+from .core.parser import parse_for_type
 
 ICONS = {"shopping": "mdi:cart", "packing": "mdi:bag-suitcase", "todo": "mdi:format-list-checks"}
 
@@ -112,8 +112,11 @@ class ClickListTodo(TodoListEntity):
             changes: dict = {"note": item.description or ""}
             shown = format_summary(current.name, current.qty, current.unit_id, self._manager.lang)
             if item.summary and item.summary != shown:
-                parsed = parse_entry(item.summary)
-                changes.update(name=parsed.name, qty=parsed.qty, unit_id=parsed.unit_id)
+                lst = self._manager.data.lists.get(self.list_id)
+                parsed = parse_for_type(lst.type if lst else "shopping", item.summary)
+                changes.update(name=parsed.name)
+                if parsed.qty is not None:
+                    changes.update(qty=parsed.qty, unit_id=parsed.unit_id)
             self._manager.update_item(current.id, **changes)
             done = item.status == TodoItemStatus.COMPLETED
             if done and not current.checked:

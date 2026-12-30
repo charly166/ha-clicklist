@@ -37,14 +37,18 @@ function pendingItem(snap, op, nowIso) {
   const other = cats.find((c) => c.default_key === "other") || cats[cats.length - 1];
   let name = String(op.text || "").trim();
   let qty = op.qty ?? 1;
-  const m = QTY_PREFIX.exec(name);
+  const shopping = list.type === "shopping";
+  const m = shopping ? QTY_PREFIX.exec(name) : null;
   let unit = op.unit_id;
-  if (m) { qty = op.qty ?? parseFloat(m[1].replace(",", ".")); name = m[2]; }
+  if (!shopping) { qty = 1; unit = "pcs"; }
+  else if (m) { qty = op.qty ?? parseFloat(m[1].replace(",", ".")); name = m[2]; }
   else if (op.hint_qty != null && op.hint_unit) { qty = op.qty ?? op.hint_qty; unit = unit || op.hint_unit; }
   if (!name) return null;
+  if (!shopping && snap.items.some((i) => i.list_id === list.id && !i.checked && i.name.toLowerCase() === name.toLowerCase()
+    && (i.person || null) === (op.person || null))) return null;
   return {
     id: op.id, list_id: list.id, name: name[0].toUpperCase() + name.slice(1), category_id: op.category_id || other?.id,
-    qty, unit_id: unit || "pcs", product_id: null, note: op.note || null, checked: false,
+    qty, unit_id: unit || "pcs", product_id: null, note: op.note || null, person: op.person || null, checked: false,
     added_at: nowIso, checked_at: null, pending: true,
   };
 }
@@ -70,12 +74,15 @@ export function applyQueue(snap, queue, nowIso) {
       case "delete":
         items = items.filter((i) => i.id !== op.item_id);
         break;
+      case "reset_list":
+        items.filter((i) => i.list_id === op.list_id && i.checked).forEach((i) => { i.checked = false; i.checked_at = null; });
+        break;
       case "clear_checked":
         items = items.filter((i) => !(i.list_id === op.list_id && i.checked));
         break;
       case "update":
         items.filter((i) => i.id === op.item_id).forEach((i) => {
-          for (const k of ["qty", "unit_id", "category_id", "note", "name"]) if (k in op) i[k] = op[k] || (k === "note" ? null : i[k]);
+          for (const k of ["qty", "unit_id", "category_id", "note", "name", "person"]) if (k in op) i[k] = op[k] || (k === "note" ? null : i[k]);
         });
         break;
     }

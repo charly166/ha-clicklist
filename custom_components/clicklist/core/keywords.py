@@ -48,3 +48,26 @@ UNIT_KEYWORDS: dict[str, list[str]] = {
     "kg": ["kartoffel", "zwiebel", "karotte", "möhre"],
     "l": ["milch", "saft", "wasser", "sprudel", "öl", "cola", "limo", "bier", "wein", "milk", "juice", "water"],
 }
+
+PACKING_CATEGORY_KEYWORDS: dict[str, list[str]] = {
+    "clothing": [
+        "shirt", "t-shirt", "hose", "short", "socke", "unterwäsche", "unterhose", "jacke", "pullover", "pulli", "kleid",
+        "rock", "schuh", "sandale", "stiefel", "mütze", "schal", "handschuh", "badehose", "bikini", "badeanzug",
+        "pyjama", "schlafanzug", "regenjacke", "gürtel", "hemd", "bluse", "sweater", "hoodie", "sock", "underwear",
+        "jacket", "dress", "shoe", "swimsuit", "hat", "gloves",
+    ],
+    "hygiene": [
+        "zahnbürste", "zahnpasta", "shampoo", "duschgel", "seife", "deo", "sonnencreme", "creme", "kamm", "bürste",
+        "rasierer", "handtuch", "kontaktlinse", "medikament", "tablette", "pflaster", "tampon", "toothbrush",
+        "toothpaste", "sunscreen", "towel", "razor", "medicine",
+    ],
+    "electronics": [
+        "ladekabel", "ladegerät", "kabel", "handy", "smartphone", "powerbank", "kamera", "adapter", "kopfhörer",
+        "laptop", "tablet", "ladestecker", "steckdose", "akku", "e-reader", "kindle", "charger", "cable", "phone",
+        "camera", "headphone",
+    ],
+    "documents": [
+        "reisepass", "pass", "personalausweis", "ausweis", "führerschein", "ticket", "buchung", "versicherung",
+        "impfpass", "visum", "kreditkarte", "bargeld", "geld", "passport", "license", "insurance", "booking",
+    ],
+}

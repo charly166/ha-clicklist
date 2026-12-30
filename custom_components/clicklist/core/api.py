@@ -34,6 +34,10 @@ def snapshot(manager: Manager) -> dict[str, Any]:
         "categories": [c.to_dict() for c in sorted(d.categories.values(), key=lambda c: (c.type, c.sort))],
         "units": [u.to_dict() for u in d.units.values()],
         "items": [i.to_dict() for i in d.items.values()],
+        "templates": [
+            {"id": t.id, "type": t.type, "name": t.name, "count": len(t.items), "persons": t.persons}
+            for t in sorted(d.templates.values(), key=lambda t: t.name.casefold())
+        ],
     }
 
 
@@ -64,19 +68,21 @@ def _apply_one(m: Manager, op: dict[str, Any], user: str | None) -> dict[str, An
         r = m.add_item(
             op["list_id"], op["text"], user=user, qty=op.get("qty"), unit_id=op.get("unit_id"),
             category_id=op.get("category_id"), note=op.get("note"), item_id=op.get("id"),
-            hint_qty=op.get("hint_qty"), hint_unit=op.get("hint_unit"),
+            hint_qty=op.get("hint_qty"), hint_unit=op.get("hint_unit"), person=op.get("person"),
         )
-        return {"item_id": r.item.id, "merged": r.merged, "reopened": r.reopened}
+        return {"item_id": r.item.id, "merged": r.merged, "reopened": r.reopened, "exists": r.exists}
     if kind == "check":
         return {"item_id": m.check_item(op["item_id"], user=user).id}
     if kind == "uncheck":
         return {"item_id": m.uncheck_item(op["item_id"]).id}
     if kind == "update":
-        fields = {k: op[k] for k in ("qty", "unit_id", "category_id", "note", "name", "learn") if k in op}
+        fields = {k: op[k] for k in ("qty", "unit_id", "category_id", "note", "name", "learn", "person") if k in op}
         return {"item_id": m.update_item(op["item_id"], **fields).id}
     if kind == "delete":
         m.delete_items([op["item_id"]])
         return {}
+    if kind == "reset_list":
+        return {"reset": m.reset_list(op["list_id"])}
     if kind == "clear_checked":
         return {"removed": m.clear_checked(op["list_id"])}
     raise ClickListError(f"Unbekannte Operation: {kind}")
@@ -85,11 +91,11 @@ def _apply_one(m: Manager, op: dict[str, Any], user: str | None) -> dict[str, An
 def manage(manager: Manager, action: str, data: dict[str, Any]) -> dict[str, Any]:
     """Verwaltung (nur Admins): Listen und Kategorien."""
     if action == "list_create":
-        return {"id": manager.create_list(data["type"], data["name"]).id}
+        return {"id": manager.create_list(data["type"], data["name"], template_id=data.get("template_id")).id}
     if action == "list_update":
         if "name" in data:
             manager.rename_list(data["list_id"], data["name"])
-        extra = {k: data[k] for k in ("color", "icon", "category_order", "hidden_categories", "cleanup_days") if k in data}
+        extra = {k: data[k] for k in ("color", "icon", "category_order", "hidden_categories", "cleanup_days", "persons") if k in data}
         if extra:
             manager.update_list(data["list_id"], **extra)
         return {}
@@ -104,6 +110,14 @@ def manage(manager: Manager, action: str, data: dict[str, Any]) -> dict[str, Any
         return {}
     if action == "category_delete":
         manager.delete_category(data["category_id"], data.get("move_to"))
+        return {}
+    if action == "template_save":
+        return {"id": manager.save_template(data["list_id"], data["name"]).id}
+    if action == "template_rename":
+        manager.rename_template(data["template_id"], data["name"])
+        return {}
+    if action == "template_delete":
+        manager.delete_template(data["template_id"])
         return {}
     if action == "import":
         manager.import_backup(data["backup"])

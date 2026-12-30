@@ -22,6 +22,9 @@ def validate(data: Data) -> None:
     for lst in data.lists.values():
         if lst.type not in TYPES:
             raise ClickListError(f"Liste {lst.name!r}: unbekannter Bereich {lst.type!r}")
+    for tpl in data.templates.values():
+        if tpl.type not in TYPES:
+            raise ClickListError(f"Vorlage {tpl.name!r}: unbekannter Bereich {tpl.type!r}")
     for prod in data.products.values():
         cat = data.categories.get(prod.category_id)
         if not cat or cat.type != prod.type:

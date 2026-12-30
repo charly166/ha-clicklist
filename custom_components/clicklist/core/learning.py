@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from datetime import datetime
 
-from .keywords import SHOPPING_CATEGORY_KEYWORDS, UNIT_KEYWORDS
+from .keywords import PACKING_CATEGORY_KEYWORDS, SHOPPING_CATEGORY_KEYWORDS, UNIT_KEYWORDS
 from .models import Category, ClickListError, Data, Product, new_id
 from .parser import ParsedEntry
 
@@ -57,8 +57,9 @@ def _match_keyword(key: str, keywords: list[str]) -> int:
 
 
 def guess_category(data: Data, type_: str, key: str) -> Category:
-    if type_ == "shopping":
-        scored = [(_match_keyword(key, kws), ck) for ck, kws in SHOPPING_CATEGORY_KEYWORDS.items()]
+    keyword_map = {"shopping": SHOPPING_CATEGORY_KEYWORDS, "packing": PACKING_CATEGORY_KEYWORDS}.get(type_)
+    if keyword_map:
+        scored = [(_match_keyword(key, kws), ck) for ck, kws in keyword_map.items()]
         score, cat_key = max(scored)
         if score:
             cat = category_by_default_key(data, type_, cat_key)
