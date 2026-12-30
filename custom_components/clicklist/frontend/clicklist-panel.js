@@ -37,6 +37,7 @@ const fmtQty = (q) => String(Math.round(q * 1000) / 1000).replace(".", ",");
 const STYLE = `
 :host { display:block; height:100%; background:var(--primary-background-color); color:var(--primary-text-color); font-family:var(--paper-font-body1_-_font-family, Roboto, sans-serif); }
 * { box-sizing:border-box; }
+[hidden] { display:none !important; }
 .wrap { max-width:720px; margin:0 auto; padding:0 12px 80px; }
 header { position:sticky; top:0; z-index:3; background:var(--app-header-background-color, var(--primary-color)); color:var(--app-header-text-color, #fff); display:flex; align-items:center; gap:8px; padding:8px 12px; }
 header h1 { font-size:20px; font-weight:500; margin:0; flex:1; }
@@ -276,7 +277,7 @@ class ClickListPanel extends HTMLElement {
     const text = input.value.trim();
     const list = this._list();
     if (!text || !list) return;
-    input.value = ""; this._hideSugg();
+    input.value = ""; clearTimeout(this._suggTimer); this._hideSugg();
     this._apply([{ op: "add", list_id: list.id, text }]);
     input.focus();
   }
@@ -294,6 +295,8 @@ class ClickListPanel extends HTMLElement {
         const res = await this._hass.callWS({ type: "clicklist/suggest", list_id: list.id, prefix: q });
         const box = this.shadowRoot.querySelector("#sugg");
         const cats = this._cats();
+        // veraltete Antwort (Eingabe wurde inzwischen geändert/abgeschickt) verwerfen
+        if (this.shadowRoot.querySelector("#add").value.trim() !== prefix) return;
         if (!res.suggestions.length) { box.hidden = true; return; }
         box.innerHTML = res.suggestions.map((s) =>
           `<div data-name="${esc(s.name)}"><span class="dot" style="background:${cats[s.category_id]?.color || "#999"}"></span>${esc(s.name)}</div>`).join("");
