@@ -53,7 +53,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ClickListConfigEntry) ->
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     version = (await async_get_integration(hass, DOMAIN)).version
     await panel.async_register_panel(hass, str(version))
-    entry.async_on_unload(lambda: panel.async_remove_panel(hass))
+    panel.async_register_card(hass, str(version))
+
+    def _unregister() -> None:
+        panel.async_remove_panel(hass)
+        panel.async_remove_card(hass, str(version))
+
+    entry.async_on_unload(_unregister)
     return True
 
 

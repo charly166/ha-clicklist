@@ -35,3 +35,16 @@ async def async_register_panel(hass: HomeAssistant, version: str) -> None:
 
 def async_remove_panel(hass: HomeAssistant) -> None:
     frontend.async_remove_panel(hass, PANEL_PATH)
+
+
+def _card_url(version: str) -> str:
+    return f"{FRONTEND_URL}/clicklist-card.js?v={version}"
+
+
+def async_register_card(hass: HomeAssistant, version: str) -> None:
+    """Card auf allen Dashboards verfügbar machen (ohne manuelle Ressource)."""
+    frontend.add_extra_js_url(hass, _card_url(version))
+
+
+def async_remove_card(hass: HomeAssistant, version: str) -> None:
+    frontend.remove_extra_js_url(hass, _card_url(version))
