@@ -5,14 +5,20 @@ Alle IDs sind UUIDs, vom Client erzeugbar (wichtig für Offline-Betrieb).
 
 ## Überblick
 
+Oberste Ebene ist der **Bereich** (`type`): `shopping` (Einkauf), `packing` (Packliste), `todo` (To-do).
+Jeder Bereich hat **eigene** Kategorien und Produkte; Listen und Items gehören über ihre Liste zu genau einem Bereich.
+So tauchen „Obst & Gemüse" oder „Bananen" in einer Urlaubs-Packliste nie auf.
+
 ```
-Category 1───n Product n───1 Unit
-                  │
-                  └──1───n Item n───1 List
+Bereich (type)
+  ├── Category 1───n Product n───1 Unit (global)
+  └── List 1───n Item ──> Product / Category (desselben Bereichs)
 ```
 
-**Global** (für alle Listen): Categories, Units, Products (= Produktgedächtnis).
+**Pro Bereich:** Categories, Products (= Produktgedächtnis, wirkt über alle Listen des Bereichs).
+**Global:** Units.
 **Pro Liste:** List-Einstellungen (Kategorie-Reihenfolge) und Items.
+Regel: Item, Produkt und Kategorie müssen denselben `type` haben (wird beim Schreiben geprüft).
 
 ## Entitäten
 
@@ -20,13 +26,17 @@ Category 1───n Product n───1 Unit
 | Feld | Typ | Beschreibung |
 |---|---|---|
 | id | uuid | |
+| type | enum | Bereich: `shopping` · `packing` · `todo` |
 | name | str | Anzeigename; bei Standardkategorien Übersetzungs-Key (`default_key`) |
 | color | str | Hex, z. B. `#4CAF50` für „Obst & Gemüse" |
 | icon | str? | mdi-Icon |
 | sort | int | globale Standardreihenfolge |
 
-Standardkategorien (de/en): Obst & Gemüse (grün), Brot & Backwaren, Milch & Käse, Fleisch & Fisch,
-Tiefkühl, Getränke, Vorrat & Konserven, Snacks & Süßes, Haushalt, Drogerie, Sonstiges.
+Standardkategorien je Bereich (de/en):
+- **Einkauf:** Obst & Gemüse (grün), Brot & Backwaren, Milch & Käse, Fleisch & Fisch, Tiefkühl, Getränke,
+  Vorrat & Konserven, Snacks & Süßes, Haushalt, Drogerie, Sonstiges.
+- **Packliste:** Kleidung, Hygiene, Elektronik, Dokumente, Sonstiges.
+- **To-do:** Haushalt, Arbeit, Familie, Sonstiges.
 
 ### Unit
 | Feld | Typ | Beschreibung |
@@ -39,8 +49,9 @@ Tiefkühl, Getränke, Vorrat & Konserven, Snacks & Süßes, Haushalt, Drogerie, 
 | Feld | Typ | Beschreibung |
 |---|---|---|
 | id | uuid | |
+| type | enum | Bereich, muss zur Kategorie passen |
 | name | str | Anzeigename („Bananen") |
-| key | str | normalisiert (klein, ohne Sonderzeichen) – Suchschlüssel, eindeutig |
+| key | str | normalisiert (klein, ohne Sonderzeichen) – Suchschlüssel, eindeutig **pro Bereich** |
 | aliases | list[str] | weitere Schreibweisen / Spitznamen |
 | category_id | uuid | gelernte Kategorie |
 | unit_id | str | gelernte Einheit |
@@ -106,6 +117,6 @@ Abgehakte Items bleiben als „Erledigt" in der Liste (wiederherstellbar) und fl
 - Abhaken gewinnt gegen gleichzeitiges Bearbeiten; Löschen nur, wenn das Item danach nicht geändert wurde.
 
 ## Entscheidungen
-- Produktgedächtnis ist **global** für alle Listen.
+- Produktgedächtnis gilt **für alle Listen desselben Bereichs**; Bereiche sind getrennt (Einkauf ≠ Packliste ≠ To-do).
 - Steht ein Produkt schon offen auf der Liste, wird die **Menge addiert** (mit kurzem Hinweis). Gleiche Einheit vorausgesetzt, sonst zweite Zeile.
 - Aufräumen abgehakter Items ist **pro Liste einstellbar** (`List.cleanup_days`, Standard 7, 0 = nie). Das Produktgedächtnis bleibt erhalten.

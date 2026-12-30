@@ -3,6 +3,9 @@
 ## Oberfläche
 - Sidebar-Panel für die volle Verwaltung + Lovelace-Card fürs Dashboard.
 
+## Bereiche
+Oberste Ebene: Einkauf · Packliste · To-do. Jeder Bereich hat eigene Kategorien und Produkte (keine Bananen in der Urlaubs-Packliste).
+
 ## Reihenfolge der Umsetzung
 1. Einkaufslisten
 2. Packlisten
