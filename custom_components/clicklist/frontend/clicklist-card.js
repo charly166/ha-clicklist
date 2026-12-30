@@ -6,10 +6,11 @@
 */
 
 import { createStepper, STEPPER_CSS } from "./lib/stepper.js";
+import { dueInfo } from "./lib/due.js";
 
 const I18N = {
-  de: { add_ph: "Artikel hinzufügen …", add: "+", done: "Erledigt", empty: "Die Liste ist leer.", missing: "Liste nicht gefunden:", loading: "Lädt …", list: "Liste (Name oder ID)", title: "Titel", show_done: "Erledigte anzeigen", units: { pcs: "Stk.", pack: "Pck.", g: "g", kg: "kg", ml: "ml", l: "l" } },
-  en: { add_ph: "Add item …", add: "+", done: "Done", empty: "The list is empty.", missing: "List not found:", loading: "Loading …", list: "List (name or ID)", title: "Title", show_done: "Show done items", units: { pcs: "pcs", pack: "pack", g: "g", kg: "kg", ml: "ml", l: "l" } },
+  de: { add_ph: "Artikel hinzufügen …", add: "+", done: "Erledigt", empty: "Die Liste ist leer.", reset: "Zurücksetzen", packed: "gepackt", done_n: "erledigt", clear_done: "Erledigte löschen", no_person: "– niemand –", exists: "Steht schon auf der Liste", today: "heute", tomorrow: "morgen", overdue: "überfällig", prios: { high: "Hoch", normal: "Normal", low: "Niedrig" }, add_ph_other: "Gegenstand hinzufügen …", add_ph_todo: "Aufgabe hinzufügen …", missing: "Liste nicht gefunden:", loading: "Lädt …", list: "Liste (Name oder ID)", title: "Titel", show_done: "Erledigte anzeigen", units: { pcs: "Stk.", pack: "Pck.", g: "g", kg: "kg", ml: "ml", l: "l" } },
+  en: { add_ph: "Add item …", add: "+", done: "Done", empty: "The list is empty.", reset: "Reset", packed: "packed", done_n: "done", clear_done: "Clear done", no_person: "– nobody –", exists: "Already on the list", today: "today", tomorrow: "tomorrow", overdue: "overdue", prios: { high: "High", normal: "Normal", low: "Low" }, add_ph_other: "Add item …", add_ph_todo: "Add task …", missing: "List not found:", loading: "Loading …", list: "List (name or ID)", title: "Title", show_done: "Show done items", units: { pcs: "pcs", pack: "pack", g: "g", kg: "kg", ml: "ml", l: "l" } },
 };
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const fmt = (q) => String(Math.round(q * 1000) / 1000).replace(".", ",");
@@ -30,6 +31,18 @@ ha-card { padding-bottom:8px; overflow:hidden; }
 .name { flex:1; min-width:0; overflow-wrap:anywhere; }
 .qty { font-size:12px; background:var(--secondary-background-color); border-radius:10px; padding:2px 8px; white-space:nowrap; }
 .toggle { margin:10px 16px 2px; font-size:13px; opacity:.75; cursor:pointer; }
+.add select, .add input[type=date] { font-size:14px; padding:8px 6px; border-radius:10px; border:1px solid var(--divider-color); background:var(--card-background-color); color:var(--primary-text-color); max-width:120px; }
+.add input[type=date] { flex:0 0 auto; }
+.who, .dueb { font-size:12px; border-radius:10px; padding:2px 8px; white-space:nowrap; background:var(--secondary-background-color); }
+.dueb.over { background:var(--error-color,#db4437); color:#fff; }
+.dueb.soon { background:var(--warning-color,#f5a623); color:#000; }
+.prio-high { color:var(--error-color,#db4437); font-weight:700; margin-right:4px; }
+.prio-low { opacity:.6; margin-right:4px; }
+.progress { height:6px; margin:8px 12px 2px; border-radius:3px; background:var(--secondary-background-color); overflow:hidden; }
+.progress div { height:100%; background:var(--success-color,#43a047); }
+.pcount { margin:0 12px; font-size:12px; opacity:.7; text-align:right; }
+.toggle { display:flex; justify-content:space-between; align-items:center; }
+.toggle button { border:none; border-radius:8px; padding:3px 10px; cursor:pointer; background:var(--secondary-background-color); color:var(--primary-text-color); font-size:12px; }
 .msg { padding:16px; text-align:center; opacity:.65; }
 `;
 
@@ -81,6 +94,7 @@ class ClickListCard extends HTMLElement {
       const res = await this._hass.callWS({ type: "clicklist/apply", ops });
       const bad = res.results.find((r) => !r.ok);
       if (bad) this._toast(bad.error);
+      else if (res.results.some((r) => r.exists)) this._toast(this.t.exists);
     } catch (err) { this._toast(err.message || String(err)); }
   }
   _toast(message) { this.dispatchEvent(new CustomEvent("hass-notification", { bubbles: true, composed: true, detail: { message } })); }
@@ -90,7 +104,7 @@ class ClickListCard extends HTMLElement {
     const t = this.t, root = this.shadowRoot;
     if (!root.querySelector("ha-card")) {
       root.innerHTML = `<style>${STYLE}</style><ha-card><div class="head" id="head" hidden></div>
-        <div class="add"><input id="in" type="text" autocomplete="off" enterkeyhint="done"><span id="slot"></span><button id="btn">+</button></div><div id="body"></div></ha-card>`;
+        <div class="add"><input id="in" type="text" autocomplete="off" enterkeyhint="done"><select id="person" hidden></select><input type="date" id="due" hidden><select id="prio" hidden></select><span id="slot"></span><button id="btn">+</button></div><div id="body"></div></ha-card>`;
       const input = root.querySelector("#in");
       this._stepper = createStepper(document, { onSubmit: () => submit() });
       root.querySelector("#slot").replaceWith(this._stepper.el);
@@ -101,7 +115,14 @@ class ClickListCard extends HTMLElement {
         input.value = "";
         const op = { op: "add", list_id: list.id, text };
         const st = this._stepper.get();
-        if (st.touched || this._known) { op.hint_qty = st.qty; op.hint_unit = st.unit; }
+        if (list.type === "shopping" && (st.touched || this._known)) { op.hint_qty = st.qty; op.hint_unit = st.unit; }
+        const person = root.querySelector("#person"), due = root.querySelector("#due"), prio = root.querySelector("#prio");
+        if (list.type !== "shopping" && !person.hidden && person.value) op.person = person.value;
+        if (list.type === "todo") {
+          if (due.value) op.due = due.value;
+          if (prio.value !== "normal") op.priority = prio.value;
+          due.value = ""; prio.value = "normal";
+        }
         this._stepper.reset(); this._known = false;
         this._apply([op]);
       };
@@ -110,7 +131,6 @@ class ClickListCard extends HTMLElement {
       root.querySelector("#btn").addEventListener("click", submit);
       root.querySelector("#body").addEventListener("click", (e) => this._click(e));
     }
-    root.querySelector("#in").placeholder = t.add_ph;
     if (this._snap) {
       const key = JSON.stringify(this._snap.units) + (this._hass?.language || "");
       if (key !== this._unitsKey) { this._unitsKey = key; this._stepper.setUnits(this._snap.units, (u) => t.units[u] || u); }
@@ -122,22 +142,46 @@ class ClickListCard extends HTMLElement {
     head.hidden = !(this._config.title || list);
     head.textContent = this._config.title || list?.name || "";
     if (!list) { body.innerHTML = `<div class="msg">${t.missing} ${esc(this._config.list)}</div>`; return; }
+    const shopping = list.type === "shopping", isTodo = list.type === "todo", persons = list.persons || [];
+    root.querySelector("#in").placeholder = shopping ? t.add_ph : isTodo ? t.add_ph_todo : t.add_ph_other;
+    this._stepper.el.hidden = !shopping;
+    const sel = root.querySelector("#person"), keep = sel.value;
+    sel.hidden = shopping || !persons.length;
+    sel.innerHTML = `<option value="">${esc(t.no_person)}</option>` + persons.map((p) => `<option ${p === keep ? "selected" : ""}>${esc(p)}</option>`).join("");
+    root.querySelector("#due").hidden = !isTodo;
+    const prio = root.querySelector("#prio");
+    prio.hidden = !isTodo;
+    if (!prio.options.length || this._prioLang !== (this._hass?.language || "")) {
+      this._prioLang = this._hass?.language || "";
+      prio.innerHTML = ["normal", "high", "low"].map((k) => `<option value="${k}">${esc(t.prios[k])}</option>`).join("");
+    }
 
     const cats = Object.fromEntries(this._snap.categories.map((c) => [c.id, c]));
     const items = Object.fromEntries(this._snap.items.map((i) => [i.id, i]));
+    const dueB = (it) => {
+      if (!it.due) return "";
+      const { cls, label } = dueInfo(it.due, it.checked, t, this._hass?.language);
+      return `<span class="dueb ${cls}">${esc(label)}</span>`;
+    };
     const row = (it, done) => {
-      const q = it.qty === 1 && it.unit_id === "pcs" ? "" : `<span class="qty">${fmt(it.qty)} ${esc(t.units[it.unit_id] || it.unit_id)}</span>`;
+      const q = (it.qty === 1 && it.unit_id === "pcs") || !shopping ? "" : `<span class="qty">${fmt(it.qty)} ${esc(t.units[it.unit_id] || it.unit_id)}</span>`;
       return `<div class="row ${done ? "done" : ""}" style="--c:${cats[it.category_id]?.color || "#9E9E9E"}" data-id="${it.id}" data-done="${done ? 1 : 0}">
-        <button class="chk">${done ? "✓" : ""}</button><div class="name">${esc(it.name)}</div>${q}</div>`;
+        <button class="chk">${done ? "✓" : ""}</button><div class="name">${it.priority === "high" ? `<span class="prio-high">!</span>` : it.priority === "low" ? `<span class="prio-low">↓</span>` : ""}${esc(it.name)}</div>${dueB(it)}${it.person ? `<span class="who">${esc(it.person)}</span>` : ""}${q}</div>`;
     };
     let html = "";
+    if (!shopping) {
+      const total = list.view.done.length + list.view.groups.reduce((n, g) => n + g.item_ids.length, 0);
+      const pct = total ? Math.round((list.view.done.length / total) * 100) : 0;
+      html += `<div class="progress"><div style="width:${pct}%"></div></div><div class="pcount">${list.view.done.length} / ${total} ${esc(isTodo ? t.done_n : t.packed)}</div>`;
+    }
     for (const g of list.view.groups) {
       html += `<div class="ghead" style="--c:${cats[g.category_id]?.color || "#9E9E9E"}">${esc(cats[g.category_id]?.name || "")}</div>`;
       html += g.item_ids.map((id) => items[id]).filter(Boolean).map((it) => row(it, false)).join("");
     }
     if (!list.view.groups.length) html += `<div class="msg">${t.empty}</div>`;
     if (list.view.done.length) {
-      html += `<div class="toggle" data-toggle>${this._doneOpen ? "▾" : "▸"} ${t.done} (${list.view.done.length})</div>`;
+      const action = shopping ? "" : isTodo ? (this._doneOpen ? `<button data-clear>${esc(t.clear_done)}</button>` : "") : `<button data-reset>${esc(t.reset)}</button>`;
+      html += `<div class="toggle" data-toggle><span>${this._doneOpen ? "▾" : "▸"} ${t.done} (${list.view.done.length})</span>${action}</div>`;
       if (this._doneOpen) html += list.view.done.map((id) => items[id]).filter(Boolean).map((it) => row(it, true)).join("");
     }
     body.innerHTML = html;
@@ -164,6 +208,9 @@ class ClickListCard extends HTMLElement {
   }
 
   _click(e) {
+    const list = this._list();
+    if (e.target.closest("[data-reset]")) { this._apply([{ op: "reset_list", list_id: list.id }]); return; }
+    if (e.target.closest("[data-clear]")) { this._apply([{ op: "clear_checked", list_id: list.id }]); return; }
     if (e.target.closest("[data-toggle]")) { this._doneOpen = !this._doneOpen; this._render(); return; }
     const row = e.target.closest("[data-id]");
     if (row) this._apply([{ op: row.dataset.done === "1" ? "uncheck" : "check", item_id: row.dataset.id }]);

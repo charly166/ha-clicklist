@@ -1,6 +1,7 @@
 /* HA ClickList – Sidebar-Panel (Vanilla Web Component, kein Build-Schritt) */
 import { applyQueue, isConnectionError } from "./lib/queue.js";
 import { createStepper, STEPPER_CSS } from "./lib/stepper.js";
+import { dueInfo } from "./lib/due.js";
 
 const I18N = {
   de: {
@@ -457,15 +458,8 @@ class ClickListPanel extends HTMLElement {
   }
 
   _dueBadge(it) {
-    const t = this.t, day = it.due.slice(0, 10);
-    const d0 = new Date(); const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-    const today = iso(d0); const tm = new Date(d0); tm.setDate(tm.getDate() + 1);
-    const time = it.due.length > 10 ? ` ${new Date(it.due).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : "";
-    let cls = "", label;
-    if (day === today) { cls = it.checked ? "" : "soon"; label = t.today; }
-    else if (day === iso(tm)) label = t.tomorrow;
-    else { label = new Date(day + "T00:00").toLocaleDateString(this._hass?.language || undefined, { day: "numeric", month: "short" }); if (day < today && !it.checked) { cls = "over"; label = `${t.overdue} · ${label}`; } }
-    return `<span class="dueb ${cls}">${esc(label + time)}</span>`;
+    const { cls, label } = dueInfo(it.due, it.checked, this.t, this._hass?.language);
+    return `<span class="dueb ${cls}">${esc(label)}</span>`;
   }
 
   _setShop(on) {

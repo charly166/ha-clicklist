@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.7.1
+- Lovelace-Card für alle Bereiche: Personen, Fälligkeit und Priorität (To-do), Fortschritt, Zurücksetzen (Packliste), Erledigte löschen (To-do)
+
 ## 0.7.0
 - To-do-Listen: dritter Bereich im Umschalter, eigene Kategorien, Fälligkeitsdatum (auch in der HA-todo-Entität), Priorität, Personen
 - Sortierung nach Kategorie, darin nach Fälligkeit, Priorität, Name; überfällige/heutige farbig
