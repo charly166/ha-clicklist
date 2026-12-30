@@ -38,6 +38,12 @@ Standardkategorien je Bereich (de/en):
 - **Packliste:** Kleidung, Hygiene, Elektronik, Dokumente, Sonstiges.
 - **To-do:** Haushalt, Arbeit, Familie, Sonstiges.
 
+**Standards sind nur Vorlage:** Beim ersten Start je Bereich werden die Standardkategorien als normale Einträge
+angelegt (`default_key` merkt die Herkunft). Sie lassen sich umbenennen, umfärben, umsortieren und löschen.
+Gelöschte Standards landen in `deleted_defaults` (pro Bereich) und kommen bei Updates **nicht** von selbst zurück;
+die Aktion „Standards wiederherstellen" legt fehlende Standardkategorien wieder an (bestehende bleiben unverändert).
+Produkte einer gelöschten Kategorie werden beim Löschen einer anderen Kategorie (oder „Sonstiges") zugeordnet.
+
 ### Unit
 | Feld | Typ | Beschreibung |
 |---|---|---|
