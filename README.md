@@ -12,6 +12,10 @@ Lists for Home Assistant: shopping lists today, packing lists and to-dos next. L
 
 Switch to **Packing** at the top of the panel: separate categories (clothing, hygiene, electronics, documents), no quantities, a progress bar, optional people per list (filter and assignment), **Reset** instead of cleanup and reusable **templates** (settings → save a packing list as template, create new lists from it).
 
+## To-do lists
+
+The third area: own categories, due dates (also in the Home Assistant `todo` entity), priority and optional people. Sorted by category, then due date, priority, name; overdue items are highlighted. Done items stay until you clear them.
+
 ## Features
 - **Several shopping lists**, each exposed as a native `todo` entity (works with Assist, automations, Alexa via the HA to-do list)
 - **Product memory:** every product remembers its category and unit – bananas in pieces, mince in grams. Corrections are learned.

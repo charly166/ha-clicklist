@@ -6,6 +6,7 @@ import uuid
 from dataclasses import asdict, dataclass, field, fields
 from typing import Any
 
+PRIORITIES = ("high", "normal", "low")
 TYPES = ("shopping", "packing", "todo")
 
 
@@ -84,6 +85,8 @@ class Item(_Model):
     product_id: str | None = None
     note: str | None = None
     person: str | None = None
+    due: str | None = None          # To-do: "YYYY-MM-DD" oder ISO-Zeitpunkt
+    priority: str = "normal"        # To-do: high | normal | low
     checked: bool = False
     added_by: str | None = None
     checked_by: str | None = None

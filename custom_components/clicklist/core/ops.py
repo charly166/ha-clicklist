@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 from . import learning
 from .defaults import ensure_defaults
 from .models import (
-    TYPES, Category, ClickList, ClickListError, Data, Item, Template, new_id,
+    PRIORITIES, TYPES, Category, ClickList, ClickListError, Data, Item, Template, new_id,
 )
 from .parser import ParsedEntry, parse_for_type
 
@@ -51,6 +51,31 @@ def _person(lst: ClickList, person: str | None) -> str | None:
     return person
 
 
+def _due(lst: ClickList, due: str | None) -> str | None:
+    if not due:
+        return None
+    if lst.type != "todo":
+        raise ClickListError("Fälligkeit gibt es nur bei To-do-Listen")
+    try:
+        if len(due) == 10:
+            date.fromisoformat(due)
+        else:
+            datetime.fromisoformat(due)
+    except ValueError:
+        raise ClickListError(f"Ungültiges Datum: {due}") from None
+    return due
+
+
+def _priority(lst: ClickList, priority: str | None) -> str | None:
+    if not priority:
+        return None
+    if priority not in PRIORITIES:
+        raise ClickListError(f"Unbekannte Priorität: {priority}")
+    if lst.type != "todo" and priority != "normal":
+        raise ClickListError("Priorität gibt es nur bei To-do-Listen")
+    return priority
+
+
 def _item(data: Data, item_id: str) -> Item:
     item = data.items.get(item_id)
     if not item:
@@ -81,6 +106,7 @@ def add_item(
     qty: float | None = None, unit_id: str | None = None, category_id: str | None = None,
     note: str | None = None, item_id: str | None = None,
     hint_qty: float | None = None, hint_unit: str | None = None, person: str | None = None,
+    due: str | None = None, priority: str | None = None,
 ) -> AddResult:
     """Hinzufügen. `hint_*` (Mengen-Stepper der Oberfläche) gelten nur, wenn der Text keine Menge enthält."""
     lst = _list(data, list_id)
@@ -88,6 +114,8 @@ def add_item(
         return AddResult(data.items[item_id])
     shopping = lst.type == "shopping"
     person = _person(lst, person)
+    due = _due(lst, due)
+    priority = _priority(lst, priority)
     parsed: ParsedEntry = parse_for_type(lst.type, text)
     if shopping and parsed.qty is None and hint_qty is not None and hint_unit:
         if hint_unit not in data.units:
@@ -126,7 +154,7 @@ def add_item(
     cat_id = _category(data, category_id, lst.type).id if category_id else product.category_id
     item = Item(
         id=item_id or new_id(), list_id=list_id, name=product.name, category_id=cat_id,
-        qty=use_qty, unit_id=use_unit, product_id=product.id, note=note, person=person, added_by=user,
+        qty=use_qty, unit_id=use_unit, product_id=product.id, note=note, person=person, due=due, priority=priority or "normal", added_by=user,
         added_at=stamp, updated_at=stamp,
     )
     data.items[item.id] = item
@@ -155,7 +183,7 @@ def uncheck_item(data: Data, item_id: str, now: datetime) -> Item:
 def update_item(
     data: Data, item_id: str, now: datetime, *, qty: float | None = None, unit_id: str | None = None,
     category_id: str | None = None, note: str | None = None, name: str | None = None, learn: bool = True,
-    person: str | None = None,
+    person: str | None = None, due: str | None = None, priority: str | None = None,
 ) -> Item:
     """Ändern. Mit `learn` merkt sich das Produkt neue Kategorie/Einheit; ohne gilt es nur für diesen Eintrag."""
     item = _item(data, item_id)
@@ -179,6 +207,10 @@ def update_item(
         item.note = note or None
     if person is not None:
         item.person = _person(lst, person or None)
+    if due is not None:
+        item.due = _due(lst, due or None)
+    if priority is not None:
+        item.priority = _priority(lst, priority) or "normal"
     if learn and product:
         learning.learn_correction(
             product,
@@ -312,7 +344,7 @@ def save_template(data: Data, list_id: str, name: str) -> Template:
     if lst.type == "shopping":
         raise ClickListError("Vorlagen gibt es für Packlisten und To-dos")
     items = [
-        {"name": i.name, "category_id": i.category_id, "person": i.person, "note": i.note}
+        {"name": i.name, "category_id": i.category_id, "person": i.person, "note": i.note, "priority": i.priority}
         for i in sorted(data.items.values(), key=lambda x: x.added_at)
         if i.list_id == list_id
     ]
@@ -355,7 +387,8 @@ def create_list_from_template(
             id=new_id(), list_id=lst.id, name=product.name,
             category_id=cat.id if cat and cat.type == tpl.type else product.category_id,
             qty=1.0, unit_id="pcs", product_id=product.id, note=entry.get("note"),
-            person=person if person in lst.persons else None, added_at=stamp, updated_at=stamp,
+            person=person if person in lst.persons else None, priority=entry.get("priority") or "normal",
+            added_at=stamp, updated_at=stamp,
         )
         data.items[item.id] = item
     return lst

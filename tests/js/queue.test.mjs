@@ -94,3 +94,14 @@ test("offline reset_list unchecks all items of the list", () => {
   const s = applyQueue(base, [{ op: "reset_list", list_id: "L" }], "now");
   assert.ok(s.items.filter((i) => i.list_id === "L").every((i) => !i.checked));
 });
+
+test("todo view sorts by due date, then priority, then name", () => {
+  const base = snap();
+  base.lists = [{ id: "T", type: "todo", name: "T", category_order: [], hidden_categories: [] }];
+  base.categories = [{ id: "tc", type: "todo", default_key: "other", name: "Sonstiges", sort: 0 }];
+  const mk = (id, name, due, priority) => ({ id, list_id: "T", name, category_id: "tc", due, priority, checked: false });
+  base.items = [mk("1", "Zeta", null, "normal"), mk("2", "Beta", "2027-03-01", "low"), mk("3", "Alpha", "2027-03-01", "high"),
+    mk("4", "Gamma", "2027-01-01", "normal"), mk("5", "Alef", null, "high")];
+  const s = applyQueue(base, [{ op: "reset_list", list_id: "T" }], "now");
+  assert.deepEqual(s.lists[0].view.groups[0].item_ids, ["4", "3", "2", "5", "1"]);
+});

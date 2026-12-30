@@ -11,6 +11,15 @@ export function sequence(list, categories) {
   return [...first, ...rest];
 }
 
+const PRIO = { high: 0, normal: 1, low: 2 };
+
+/** Wie core/sorting.py: To-dos nach Fälligkeit, Priorität, Name; sonst nach Name. */
+export function itemCompare(type) {
+  if (type !== "todo") return (a, b) => a.name.localeCompare(b.name);
+  return (a, b) => (!a.due - !b.due) || (a.due || "").localeCompare(b.due || "")
+    || ((PRIO[a.priority] ?? 1) - (PRIO[b.priority] ?? 1)) || a.name.localeCompare(b.name);
+}
+
 export function buildView(list, items, categories) {
   const own = items.filter((i) => i.list_id === list.id);
   const byCat = {};
@@ -19,7 +28,7 @@ export function buildView(list, items, categories) {
     .filter((c) => byCat[c.id])
     .map((c) => ({
       category_id: c.id,
-      item_ids: byCat[c.id].sort((a, b) => a.name.localeCompare(b.name)).map((i) => i.id),
+      item_ids: byCat[c.id].sort(itemCompare(list.type)).map((i) => i.id),
     }));
   const done = own
     .filter((i) => i.checked)
@@ -48,7 +57,7 @@ function pendingItem(snap, op, nowIso) {
     && (i.person || null) === (op.person || null))) return null;
   return {
     id: op.id, list_id: list.id, name: name[0].toUpperCase() + name.slice(1), category_id: op.category_id || other?.id,
-    qty, unit_id: unit || "pcs", product_id: null, note: op.note || null, person: op.person || null, checked: false,
+    qty, unit_id: unit || "pcs", product_id: null, note: op.note || null, person: op.person || null, due: op.due || null, priority: op.priority || "normal", checked: false,
     added_at: nowIso, checked_at: null, pending: true,
   };
 }
@@ -82,7 +91,7 @@ export function applyQueue(snap, queue, nowIso) {
         break;
       case "update":
         items.filter((i) => i.id === op.item_id).forEach((i) => {
-          for (const k of ["qty", "unit_id", "category_id", "note", "name", "person"]) if (k in op) i[k] = op[k] || (k === "note" ? null : i[k]);
+          for (const k of ["qty", "unit_id", "category_id", "note", "name", "person", "due", "priority"]) if (k in op) i[k] = op[k] || (k === "note" ? null : i[k]);
         });
         break;
     }

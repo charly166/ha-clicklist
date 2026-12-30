@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import date, datetime
+
 from homeassistant.components.todo import (
     TodoItem,
     TodoItemStatus,
@@ -49,14 +51,32 @@ async def async_setup_entry(
     entry.async_on_unload(async_dispatcher_connect(hass, SIGNAL_LISTS, sync_lists))
 
 
+def _parse_due(value: str | None) -> date | datetime | None:
+    if not value:
+        return None
+    return date.fromisoformat(value) if len(value) == 10 else datetime.fromisoformat(value)
+
+
+def _format_due(value: date | datetime | None) -> str | None:
+    if value is None:
+        return None
+    return value.isoformat()
+
+
 class ClickListTodo(TodoListEntity):
     _attr_should_poll = False
-    _attr_supported_features = (
+    _BASE_FEATURES = (
         TodoListEntityFeature.CREATE_TODO_ITEM
         | TodoListEntityFeature.UPDATE_TODO_ITEM
         | TodoListEntityFeature.DELETE_TODO_ITEM
         | TodoListEntityFeature.SET_DESCRIPTION_ON_ITEM
     )
+    _DUE_FEATURES = TodoListEntityFeature.SET_DUE_DATE_ON_ITEM | TodoListEntityFeature.SET_DUE_DATETIME_ON_ITEM
+
+    @property
+    def supported_features(self) -> TodoListEntityFeature:
+        lst = self._manager.data.lists.get(self.list_id)
+        return self._BASE_FEATURES | (self._DUE_FEATURES if lst and lst.type == "todo" else TodoListEntityFeature(0))
 
     def __init__(self, manager: Manager, list_id: str) -> None:
         self._manager = manager
@@ -84,6 +104,7 @@ class ClickListTodo(TodoListEntity):
                 summary=format_summary(i.name, i.qty, i.unit_id, lang),
                 status=TodoItemStatus.COMPLETED if i.checked else TodoItemStatus.NEEDS_ACTION,
                 description=i.note,
+                due=_parse_due(i.due),
             )
             for i in ordered
         ]
@@ -98,7 +119,9 @@ class ClickListTodo(TodoListEntity):
 
     async def async_create_todo_item(self, item: TodoItem) -> None:
         try:
-            result = self._manager.add_item(self.list_id, item.summary or "", note=item.description or None)
+            result = self._manager.add_item(
+                self.list_id, item.summary or "", note=item.description or None, due=_format_due(item.due)
+            )
             if item.status == TodoItemStatus.COMPLETED:
                 self._manager.check_item(result.item.id)
         except ClickListError as err:
@@ -110,6 +133,9 @@ class ClickListTodo(TodoListEntity):
             raise ServiceValidationError("Eintrag nicht gefunden")
         try:
             changes: dict = {"note": item.description or ""}
+            lst0 = self._manager.data.lists.get(self.list_id)
+            if lst0 and lst0.type == "todo":
+                changes["due"] = _format_due(item.due) or ""
             shown = format_summary(current.name, current.qty, current.unit_id, self._manager.lang)
             if item.summary and item.summary != shown:
                 lst = self._manager.data.lists.get(self.list_id)

@@ -25,6 +25,8 @@ const I18N = {
     templates: "Vorlagen", from_tpl: "Aus Vorlage", no_tpl: "Leer starten", tpl_saved: "Vorlage gespeichert",
     confirm_tpl: "Vorlage löschen?", no_templates: "Noch keine Vorlagen. Speichere eine Liste über das Disketten-Symbol als Vorlage.",
     rename: "Umbenennen", items_n: "Einträge",
+    add_ph_todo: "Aufgabe hinzufügen … z. B. Steuererklärung", due: "Fällig", prio: "Priorität", done_n: "erledigt",
+    prios: { high: "Hoch", normal: "Normal", low: "Niedrig" }, overdue: "überfällig", today: "heute", tomorrow: "morgen",
   },
   en: {
     title: "ClickList", add_ph: "Add item … e.g. 3 bananas, 500 g mince", add: "Add",
@@ -48,6 +50,8 @@ const I18N = {
     templates: "Templates", from_tpl: "From template", no_tpl: "Start empty", tpl_saved: "Template saved",
     confirm_tpl: "Delete template?", no_templates: "No templates yet. Save a list as a template with the disk icon.",
     rename: "Rename", items_n: "items",
+    add_ph_todo: "Add task … e.g. tax return", due: "Due", prio: "Priority", done_n: "done",
+    prios: { high: "High", normal: "Normal", low: "Low" }, overdue: "overdue", today: "today", tomorrow: "tomorrow",
   },
 };
 
@@ -126,6 +130,12 @@ header button.on { background:rgba(255,255,255,.25); }
 .pf { border:1px solid var(--divider-color); background:var(--card-background-color); color:var(--primary-text-color); border-radius:14px; padding:3px 12px; font-size:13px; cursor:pointer; }
 .pf.active { background:var(--secondary-text-color); color:var(--card-background-color); }
 #person { font-size:15px; padding:11px 8px; border-radius:10px; border:1px solid var(--divider-color); background:var(--card-background-color); color:var(--primary-text-color); max-width:140px; }
+#due, #prio { font-size:15px; padding:10px 8px; border-radius:10px; border:1px solid var(--divider-color); background:var(--card-background-color); color:var(--primary-text-color); }
+.dueb { border-radius:12px; padding:2px 10px; font-size:12px; white-space:nowrap; background:var(--secondary-background-color); }
+.dueb.over { background:var(--error-color,#db4437); color:#fff; }
+.dueb.soon { background:var(--warning-color,#f5a623); color:#000; }
+.prio-high { color:var(--error-color,#db4437); font-weight:700; margin-right:4px; }
+.prio-low { opacity:.6; margin-right:4px; }
 .who { background:color-mix(in srgb, var(--primary-color) 25%, transparent); border-radius:12px; padding:2px 10px; font-size:12px; white-space:nowrap; }
 .status { text-align:center; padding:6px; font-size:13px; background:var(--warning-color,#f5a623); color:#000; }
 `;
@@ -196,7 +206,7 @@ class ClickListPanel extends HTMLElement {
         <div class="types" id="types"></div>
         <div class="tabs" id="tabs"></div>
         <div id="addzone">
-          <div class="addbar"><input id="add" type="text" autocomplete="off" enterkeyhint="done"><select id="person" hidden></select><span id="stepper-slot"></span><button class="btn" id="addbtn"></button><div class="sugg" id="sugg" hidden></div></div>
+          <div class="addbar"><input id="add" type="text" autocomplete="off" enterkeyhint="done"><select id="person" hidden></select><input type="date" id="due" hidden title="due"><select id="prio" hidden title="prio"></select><span id="stepper-slot"></span><button class="btn" id="addbtn"></button><div class="sugg" id="sugg" hidden></div></div>
           <div class="chips" id="chips"></div>
         </div>
         <div class="pfilter" id="pfilter" hidden></div>
@@ -371,14 +381,21 @@ class ClickListPanel extends HTMLElement {
     $("#addzone").hidden = settings || this._shop;
     $("#tabs").hidden = settings;
     $("#types").hidden = settings;
-    const types = ["shopping", "packing"];
+    const types = ["shopping", "packing", "todo"];
     $("#types").innerHTML = types.map((ty) => `<button class="type ${ty === this._type ? "active" : ""}" data-type="${ty}">${esc(this._typeLabel(ty))}</button>`).join("");
     if (settings) { $("#content").innerHTML = this._settingsHtml(); this._bindSettings(); return; }
 
     const lists = this._eff.lists.filter((l) => l.type === this._type);
     let list = this._list();
     const shopping = !list || list.type === "shopping";
-    $("#add").placeholder = shopping ? t.add_ph : t.add_ph_other;
+    const isTodo = list?.type === "todo";
+    $("#add").placeholder = shopping ? t.add_ph : isTodo ? t.add_ph_todo : t.add_ph_other;
+    $("#due").hidden = !isTodo; $("#prio").hidden = !isTodo;
+    $("#due").title = t.due;
+    if (!$("#prio").options.length || this._prioLang !== (this._hass?.language || "")) {
+      this._prioLang = this._hass?.language || "";
+      $("#prio").innerHTML = ["normal", "high", "low"].map((k) => `<option value="${k}">${esc(t.prios[k])}</option>`).join("");
+    }
     this._stepper.el.hidden = !shopping;
     const persons = list?.persons || [];
     if (this._pf && !persons.includes(this._pf)) this._pf = null;
@@ -402,10 +419,12 @@ class ClickListPanel extends HTMLElement {
     const row = (it, done) => {
       const c = cats[it.category_id]?.color || "#9E9E9E";
       const q = (it.qty === 1 && it.unit_id === "pcs") || !shopping ? "" : `<span class="qty">${fmtQty(it.qty)} ${esc(this._unitLabel(it.unit_id))}</span>`;
+      const dueB = it.due ? this._dueBadge(it) : "";
+      const prioB = it.priority === "high" ? `<span class="prio-high" title="${esc(t.prios.high)}">!</span>` : it.priority === "low" ? `<span class="prio-low" title="${esc(t.prios.low)}">↓</span>` : "";
       const who = it.person && !this._pf ? `<span class="who">${esc(it.person)}</span>` : "";
       return `<div class="row ${done ? "done" : ""} ${it.pending ? "pending" : ""}" style="--c:${c}" data-item="${it.id}">
         <button class="chk" data-check="${it.id}" aria-label="check">${done ? "✓" : ""}</button>
-        <div class="name">${esc(it.name)}${it.note ? `<span class="note">${esc(it.note)}</span>` : ""}</div>${who}${q}</div>`;
+        <div class="name">${prioB}${esc(it.name)}${it.note ? `<span class="note">${esc(it.note)}</span>` : ""}</div>${dueB}${who}${q}</div>`;
     };
     // Personenfilter (nur Packlisten): nur deren Einträge zeigen
     const mine = (id) => !this._pf || items[id]?.person === this._pf;
@@ -418,7 +437,7 @@ class ClickListPanel extends HTMLElement {
     if (this._shop || !shopping) {
       const total = view.done.length + view.groups.reduce((n, g) => n + g.item_ids.length, 0);
       const pct = total ? Math.round((view.done.length / total) * 100) : 0;
-      html += `<div class="progress"><div style="width:${pct}%"></div></div><div class="pcount">${view.done.length} / ${total}${shopping ? "" : ` ${esc(t.packed)}`}</div>`;
+      html += `<div class="progress"><div style="width:${pct}%"></div></div><div class="pcount">${view.done.length} / ${total}${shopping ? "" : ` ${esc(isTodo ? t.done_n : t.packed)}`}</div>`;
     }
     for (const g of list.view.groups) {
       const c = cats[g.category_id];
@@ -430,11 +449,23 @@ class ClickListPanel extends HTMLElement {
       html += `<div class="donehead"><span>${esc(t.just_checked)}</span></div><div class="group">${list.view.done.slice(0, 5).map((id) => items[id]).filter(Boolean).map((it) => row(it, true)).join("")}</div>`;
     } else if (list.view.done.length) {
       html += `<div class="donehead" data-toggle-done><span>${this._doneOpen ? "▾" : "▸"} ${esc(t.done)} (${list.view.done.length})</span>
-        ${shopping ? (this._doneOpen ? `<button class="btn small secondary" data-clear-done>${esc(t.clear_done)}</button>` : "") : `<button class="btn small secondary" data-reset>${esc(t.reset)}</button>`}</div>`;
+        ${shopping || isTodo ? (this._doneOpen ? `<button class="btn small secondary" data-clear-done>${esc(t.clear_done)}</button>` : "") : `<button class="btn small secondary" data-reset>${esc(t.reset)}</button>`}</div>`;
       if (this._doneOpen) html += `<div class="group">${list.view.done.map((id) => items[id]).filter(Boolean).map((it) => row(it, true)).join("")}</div>`;
     }
     $("#content").className = this._shop ? "shop" : "";
     $("#content").innerHTML = html;
+  }
+
+  _dueBadge(it) {
+    const t = this.t, day = it.due.slice(0, 10);
+    const d0 = new Date(); const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    const today = iso(d0); const tm = new Date(d0); tm.setDate(tm.getDate() + 1);
+    const time = it.due.length > 10 ? ` ${new Date(it.due).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : "";
+    let cls = "", label;
+    if (day === today) { cls = it.checked ? "" : "soon"; label = t.today; }
+    else if (day === iso(tm)) label = t.tomorrow;
+    else { label = new Date(day + "T00:00").toLocaleDateString(this._hass?.language || undefined, { day: "numeric", month: "short" }); if (day < today && !it.checked) { cls = "over"; label = `${t.overdue} · ${label}`; } }
+    return `<span class="dueb ${cls}">${esc(label + time)}</span>`;
   }
 
   _setShop(on) {
@@ -482,6 +513,12 @@ class ClickListPanel extends HTMLElement {
     if (list.type === "shopping" && (st.touched || this._known)) { op.hint_qty = st.qty; op.hint_unit = st.unit; }
     const person = this.shadowRoot.querySelector("#person");
     if (list.type !== "shopping" && !person.hidden && person.value) op.person = person.value;
+    if (list.type === "todo") {
+      const due = this.shadowRoot.querySelector("#due"), prio = this.shadowRoot.querySelector("#prio");
+      if (due.value) op.due = due.value;
+      if (prio.value !== "normal") op.priority = prio.value;
+      due.value = ""; prio.value = "normal";
+    }
     this._stepper.reset(); this._known = false;
     this._apply([op]);
     input.focus();
@@ -540,6 +577,8 @@ class ClickListPanel extends HTMLElement {
       <label>${t.name}</label><input type="text" id="e-name" value="${esc(it.name)}">
       ${shopping ? `<label>${t.qty}</label><input type="number" id="e-qty" min="0" step="${step < 1 ? "any" : step}" value="${it.qty}">
       <label>${t.unit}</label><select id="e-unit">${units.map((u) => `<option value="${u.id}" ${u.id === it.unit_id ? "selected" : ""}>${esc(this._unitLabel(u.id))}</option>`).join("")}</select>` : ""}
+      ${list.type === "todo" ? `<label>${t.due}</label><input type="date" id="e-due" value="${esc((it.due || "").slice(0, 10))}">
+      <label>${t.prio}</label><select id="e-prio">${["high", "normal", "low"].map((k) => `<option value="${k}" ${k === (it.priority || "normal") ? "selected" : ""}>${esc(t.prios[k])}</option>`).join("")}</select>` : ""}
       ${persons.length ? `<label>${t.person}</label><select id="e-person"><option value="">${esc(t.no_person)}</option>${persons.map((p) => `<option ${p === it.person ? "selected" : ""}>${esc(p)}</option>`).join("")}</select>` : ""}
       <label>${t.category}</label><select id="e-cat">${cats.map((c) => `<option value="${c.id}" ${c.id === it.category_id ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select>
       <label>${t.note}</label><input type="text" id="e-note" value="${esc(it.note || "")}">
@@ -559,6 +598,8 @@ class ClickListPanel extends HTMLElement {
         if (qty > 0 && qty !== it.qty) op.qty = qty;
         if (q("#e-unit").value !== it.unit_id) op.unit_id = q("#e-unit").value;
       }
+      if (q("#e-due") && q("#e-due").value !== (it.due || "").slice(0, 10)) op.due = q("#e-due").value;
+      if (q("#e-prio") && q("#e-prio").value !== (it.priority || "normal")) op.priority = q("#e-prio").value;
       if (q("#e-person") && q("#e-person").value !== (it.person || "")) op.person = q("#e-person").value;
       if (q("#e-cat").value !== it.category_id) op.category_id = q("#e-cat").value;
       if (q("#e-name").value.trim() && q("#e-name").value.trim() !== it.name) op.name = q("#e-name").value.trim();
@@ -585,7 +626,7 @@ class ClickListPanel extends HTMLElement {
     }
     const tpls = this._snap.templates || [];
     html += `<div class="line"><input type="text" id="nl-name" placeholder="${esc(t.list_name)}">
-      <select id="nl-type">${["shopping", "packing"].map((ty) => `<option value="${ty}">${esc(this._typeLabel(ty))}</option>`).join("")}</select>
+      <select id="nl-type">${["shopping", "packing", "todo"].map((ty) => `<option value="${ty}">${esc(this._typeLabel(ty))}</option>`).join("")}</select>
       <select id="nl-tpl" hidden><option value="">${esc(t.no_tpl)}</option>${tpls.map((x) => `<option value="${x.id}" data-type="${x.type}">${esc(x.name)} (${x.count})</option>`).join("")}</select>
       <button class="btn small" id="nl-add">${t.new_list}</button></div></div>`;
     html += `<div class="card"><h2>${t.templates}</h2>`;
@@ -596,7 +637,7 @@ class ClickListPanel extends HTMLElement {
         <button class="icon" data-tpl-del title="${t.delete}">🗑</button></div>`;
     }
     html += `</div>`;
-    for (const type of types.filter((ty) => ty === "shopping" || ty === "packing")) {
+    for (const type of types) {
       const cats = this._snap.categories.filter((c) => c.type === type);
       html += `<div class="card"><h2>${t.categories} · ${esc(this._typeLabel(type))}</h2>`;
       cats.forEach((c, i) => {

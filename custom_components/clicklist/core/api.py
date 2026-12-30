@@ -69,6 +69,7 @@ def _apply_one(m: Manager, op: dict[str, Any], user: str | None) -> dict[str, An
             op["list_id"], op["text"], user=user, qty=op.get("qty"), unit_id=op.get("unit_id"),
             category_id=op.get("category_id"), note=op.get("note"), item_id=op.get("id"),
             hint_qty=op.get("hint_qty"), hint_unit=op.get("hint_unit"), person=op.get("person"),
+            due=op.get("due"), priority=op.get("priority"),
         )
         return {"item_id": r.item.id, "merged": r.merged, "reopened": r.reopened, "exists": r.exists}
     if kind == "check":
@@ -76,7 +77,7 @@ def _apply_one(m: Manager, op: dict[str, Any], user: str | None) -> dict[str, An
     if kind == "uncheck":
         return {"item_id": m.uncheck_item(op["item_id"]).id}
     if kind == "update":
-        fields = {k: op[k] for k in ("qty", "unit_id", "category_id", "note", "name", "learn", "person") if k in op}
+        fields = {k: op[k] for k in ("qty", "unit_id", "category_id", "note", "name", "learn", "person", "due", "priority") if k in op}
         return {"item_id": m.update_item(op["item_id"], **fields).id}
     if kind == "delete":
         m.delete_items([op["item_id"]])

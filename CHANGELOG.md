@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.0
+- To-do-Listen: dritter Bereich im Umschalter, eigene Kategorien, Fälligkeitsdatum (auch in der HA-todo-Entität), Priorität, Personen
+- Sortierung nach Kategorie, darin nach Fälligkeit, Priorität, Name; überfällige/heutige farbig
+- Erledigte bleiben stehen (kein automatisches Aufräumen), manuell löschbar
+
 ## 0.6.0
 - Packlisten: Bereichs-Umschalter Einkauf | Packliste im Panel, eigene Kategorien (Kleidung, Hygiene, Elektronik, Dokumente), keine Mengen, Fortschrittsanzeige
 - Optionales Personen-Feld pro Liste (Filter, Zuordnung beim Hinzufügen und Bearbeiten)

@@ -4,6 +4,16 @@ from __future__ import annotations
 
 from .models import Category, ClickListError, Data, Item
 
+_PRIO = {"high": 0, "normal": 1, "low": 2}
+
+
+def item_sort_key(item: Item, type_: str):
+    """To-dos: fällig zuerst (ohne Datum zuletzt), dann Priorität, dann Name."""
+    name = item.name.casefold()
+    if type_ == "todo":
+        return (item.due is None, item.due or "", _PRIO.get(item.priority, 1), name)
+    return (name,)
+
 
 def category_sequence(data: Data, list_id: str) -> list[Category]:
     lst = data.lists.get(list_id)
@@ -18,6 +28,7 @@ def category_sequence(data: Data, list_id: str) -> list[Category]:
 def group_items(data: Data, list_id: str) -> dict:
     """→ {"groups": [{"category": Category, "items": [Item]}], "done": [Item]}"""
     sequence = category_sequence(data, list_id)
+    type_ = data.lists[list_id].type
     by_cat: dict[str, list[Item]] = {}
     done: list[Item] = []
     for item in data.items.values():
@@ -28,7 +39,7 @@ def group_items(data: Data, list_id: str) -> dict:
         else:
             by_cat.setdefault(item.category_id, []).append(item)
     groups = [
-        {"category": cat, "items": sorted(by_cat.pop(cat.id), key=lambda i: i.name.casefold())}
+        {"category": cat, "items": sorted(by_cat.pop(cat.id), key=lambda i: item_sort_key(i, type_))}
         for cat in sequence
         if cat.id in by_cat
     ]
