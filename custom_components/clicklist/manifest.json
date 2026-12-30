@@ -3,12 +3,12 @@
   "name": "HA ClickList",
   "codeowners": ["@charly166"],
   "config_flow": true,
-  "dependencies": ["todo"],
+  "dependencies": ["frontend", "http", "panel_custom", "todo", "websocket_api"],
   "documentation": "https://github.com/charly166/ha-clicklist",
   "integration_type": "service",
   "iot_class": "local_push",
   "issue_tracker": "https://github.com/charly166/ha-clicklist/issues",
   "requirements": [],
   "single_config_entry": true,
-  "version": "0.1.0"
+  "version": "0.2.0"
 }

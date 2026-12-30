@@ -6,17 +6,27 @@ from datetime import timedelta
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
+import homeassistant.helpers.config_validation as cv
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import async_track_time_interval
+from homeassistant.loader import async_get_integration
 from homeassistant.util import dt as dt_util
 
+from . import panel, websocket
 from .const import DOMAIN, SIGNAL_LISTS, SIGNAL_UPDATED
 from .core.manager import Manager
 from .store import ClickListStore
 
 PLATFORMS = ["todo"]
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 type ClickListConfigEntry = ConfigEntry[Manager]
+
+
+async def async_setup(hass: HomeAssistant, config: dict) -> bool:
+    websocket.async_register(hass)
+    await panel.async_register_static(hass)
+    return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ClickListConfigEntry) -> bool:
@@ -41,6 +51,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ClickListConfigEntry) ->
     entry.async_on_unload(lambda: store.async_save_now(data))
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    version = (await async_get_integration(hass, DOMAIN)).version
+    await panel.async_register_panel(hass, str(version))
+    entry.async_on_unload(lambda: panel.async_remove_panel(hass))
     return True
 
 
