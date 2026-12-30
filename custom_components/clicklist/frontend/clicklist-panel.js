@@ -14,6 +14,8 @@ const I18N = {
     loading: "Lädt …", conn_lost: "Verbindung unterbrochen …", shopping: "Einkauf", packing: "Packliste", todo: "To-do",
     units: { pcs: "Stück", pack: "Packung", g: "g", kg: "kg", ml: "ml", l: "l" },
     up: "Nach oben", down: "Nach unten", menu: "Menü", new_list_title: "Neue Liste anlegen",
+    route: "Laufweg", route_hint: "Reihenfolge der Kategorien in dieser Liste (z. B. wie im Laden)", route_reset: "Standardreihenfolge",
+    backup: "Sicherung", export: "Sicherung herunterladen", import: "Sicherung einspielen", import_confirm: "Alle aktuellen Daten werden ersetzt. Fortfahren?", imported: "Sicherung eingespielt", merged: "Menge zu vorhandenem Eintrag addiert", reopened: "Eintrag wieder auf die Liste gesetzt",
   },
   en: {
     title: "ClickList", add_ph: "Add item … e.g. 3 bananas, 500 g mince", add: "Add",
@@ -28,6 +30,8 @@ const I18N = {
     loading: "Loading …", conn_lost: "Connection lost …", shopping: "Shopping", packing: "Packing", todo: "To-do",
     units: { pcs: "pcs", pack: "pack", g: "g", kg: "kg", ml: "ml", l: "l" },
     up: "Move up", down: "Move down", menu: "Menu", new_list_title: "Create new list",
+    route: "Store route", route_hint: "Order of categories in this list (e.g. as in the store)", route_reset: "Default order",
+    backup: "Backup", export: "Download backup", import: "Restore backup", import_confirm: "All current data will be replaced. Continue?", imported: "Backup restored", merged: "Quantity added to existing item", reopened: "Item put back on the list",
   },
 };
 
@@ -86,6 +90,7 @@ header button:hover { background:rgba(255,255,255,.15); }
 .modal .buttons { display:flex; gap:8px; margin-top:16px; justify-content:flex-end; }
 .modal .check { display:flex; align-items:center; gap:8px; margin-top:12px; font-size:14px; }
 .modal .check input { width:auto; }
+.hint { font-size:12px; opacity:.65; margin-bottom:6px; }
 .status { text-align:center; padding:6px; font-size:13px; background:var(--warning-color,#f5a623); color:#000; }
 `;
 
@@ -184,6 +189,8 @@ class ClickListPanel extends HTMLElement {
       const res = await this._hass.callWS({ type: "clicklist/apply", ops });
       const bad = res.results.find((r) => !r.ok);
       if (bad) this._toast(bad.error);
+      else if (res.results.some((r) => r.merged)) this._toast(this.t.merged);
+      else if (res.results.some((r) => r.reopened)) this._toast(this.t.reopened);
       return res.results;
     } catch (err) {
       this._toast(err.message || String(err));
@@ -373,7 +380,27 @@ class ClickListPanel extends HTMLElement {
         <button class="btn small" id="nc-add">${t.add_category}</button></div>
         <div class="line"><button class="btn small secondary" id="restore" data-type="${type}">${t.restore}</button></div></div>`;
     }
+    for (const l of lists) {
+      const seq = this._routeSeq(l);
+      html += `<div class="card" data-route="${l.id}"><h2>${t.route} · ${esc(l.name)}</h2><div class="hint">${esc(t.route_hint)}</div>`;
+      seq.forEach((c, i) => {
+        html += `<div class="line" data-route-cat="${c.id}"><span class="dot" style="background:${esc(c.color)}"></span><span style="flex:1">${esc(c.name)}</span>
+          <button class="icon" data-route-up ${i === 0 ? "disabled" : ""} title="${t.up}">▲</button>
+          <button class="icon" data-route-down ${i === seq.length - 1 ? "disabled" : ""} title="${t.down}">▼</button></div>`;
+      });
+      html += `<div class="line"><button class="btn small secondary" data-route-reset>${t.route_reset}</button></div></div>`;
+    }
+    html += `<div class="card"><h2>${t.backup}</h2><div class="line"><button class="btn small" id="bk-export">${t.export}</button>
+      <button class="btn small secondary" id="bk-import">${t.import}</button><input type="file" id="bk-file" accept="application/json,.json" hidden></div></div>`;
     return html;
+  }
+
+  _routeSeq(list) {
+    const cats = this._snap.categories.filter((c) => c.type === list.type);
+    const byId = Object.fromEntries(cats.map((c) => [c.id, c]));
+    const first = (list.category_order || []).filter((id) => byId[id]).map((id) => byId[id]);
+    const rest = cats.filter((c) => !first.includes(c)).sort((a, b) => a.sort - b.sort);
+    return [...first, ...rest];
   }
 
   _bindSettings() {
@@ -412,6 +439,37 @@ class ClickListPanel extends HTMLElement {
     if (nc) nc.onclick = async () => {
       const name = root.querySelector("#nc-name").value.trim();
       if (name) await this._manage("category_add", { type: root.querySelector("#nc-name").dataset.type, name, color: root.querySelector("#nc-color").value });
+    };
+    root.querySelectorAll("[data-route]").forEach((card) => {
+      const list = this._snap.lists.find((l) => l.id === card.dataset.route);
+      const seq = this._routeSeq(list).map((c) => c.id);
+      const save = (order) => this._manage("list_update", { list_id: list.id, category_order: order });
+      card.querySelectorAll("[data-route-cat]").forEach((row) => {
+        const i = seq.indexOf(row.dataset.routeCat);
+        const move = (j) => { const o = [...seq]; [o[i], o[j]] = [o[j], o[i]]; save(o); };
+        row.querySelector("[data-route-up]").onclick = () => move(i - 1);
+        row.querySelector("[data-route-down]").onclick = () => move(i + 1);
+      });
+      card.querySelector("[data-route-reset]").onclick = () => save([]);
+    });
+    root.querySelector("#bk-export").onclick = async () => {
+      const data = await this._hass.callWS({ type: "clicklist/export" }).catch((e) => this._toast(e.message));
+      if (!data) return;
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], { type: "application/json" }));
+      a.download = `clicklist-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    };
+    const file = root.querySelector("#bk-file");
+    root.querySelector("#bk-import").onclick = () => file.click();
+    file.onchange = async () => {
+      const f = file.files[0]; file.value = "";
+      if (!f || !confirm(t.import_confirm)) return;
+      try {
+        const backup = JSON.parse(await f.text());
+        await this._hass.callWS({ type: "clicklist/manage", action: "import", data: { backup } });
+        this._toast(t.imported);
+      } catch (err) { this._toast(err.message || String(err)); }
     };
     const rs = root.querySelector("#restore");
     if (rs) rs.onclick = () => this._manage("category_restore", { type: rs.dataset.type });

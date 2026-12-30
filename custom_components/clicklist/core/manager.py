@@ -8,7 +8,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from datetime import datetime
 
-from . import learning, ops
+from . import backup, learning, ops
 from .defaults import ensure_defaults, restore_defaults
 from .models import Category, ClickList, ClickListError, Data, Item
 from .ops import AddResult
@@ -156,3 +156,20 @@ class Manager:
         created = restore_defaults(self.data, type_, self.lang)
         self._changed(None)
         return created
+
+    # ---------- Backup ----------
+
+    def export_backup(self) -> dict:
+        return backup.export_data(self.data)
+
+    def import_backup(self, raw) -> None:
+        """Ersetzt den gesamten Zustand (erst prüfen, dann übernehmen)."""
+        new = backup.parse_backup(raw)
+        self.data.categories = new.categories
+        self.data.units = new.units
+        self.data.products = new.products
+        self.data.lists = new.lists
+        self.data.items = new.items
+        self.data.deleted_defaults = new.deleted_defaults
+        self.ensure_initial()
+        self._changed(None, lists=True)

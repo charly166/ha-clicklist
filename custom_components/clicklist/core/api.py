@@ -104,6 +104,9 @@ def manage(manager: Manager, action: str, data: dict[str, Any]) -> dict[str, Any
     if action == "category_delete":
         manager.delete_category(data["category_id"], data.get("move_to"))
         return {}
+    if action == "import":
+        manager.import_backup(data["backup"])
+        return {}
     if action == "category_restore":
         return {"created": [c.id for c in manager.restore_defaults(data["type"])]}
     raise ClickListError(f"Unbekannte Aktion: {action}")

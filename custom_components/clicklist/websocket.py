@@ -32,7 +32,7 @@ def _require(hass: HomeAssistant, connection, msg) -> Manager | None:
 
 @callback
 def async_register(hass: HomeAssistant) -> None:
-    for handler in (ws_state, ws_subscribe, ws_apply, ws_suggest, ws_manage):
+    for handler in (ws_state, ws_subscribe, ws_apply, ws_suggest, ws_manage, ws_export):
         websocket_api.async_register_command(hass, handler)
 
 
@@ -96,3 +96,11 @@ def ws_manage(hass: HomeAssistant, connection, msg) -> None:
         connection.send_error(msg["id"], "invalid", str(err))
     except (KeyError, TypeError, ValueError) as err:
         connection.send_error(msg["id"], "invalid", f"Ungültige Angaben: {err!r}")
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command({vol.Required("type"): "clicklist/export"})
+@callback
+def ws_export(hass: HomeAssistant, connection, msg) -> None:
+    if (manager := _require(hass, connection, msg)) is not None:
+        connection.send_result(msg["id"], manager.export_backup())
