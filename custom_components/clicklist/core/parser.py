@@ -19,7 +19,7 @@ UNIT_ALIASES = {
 _NUM = r"\d+(?:[.,]\d+)?"
 _LEADING = re.compile(rf"^(?P<num>{_NUM})\s*(?P<rest>.*)$")
 _TRAILING = re.compile(
-    rf"^(?P<name>.*?[^\W\d_].*?)\s+\(?(?P<num>{_NUM})\s*(?P<unit>[^\W\d_]+)?\)?$"
+    rf"^(?P<name>.*?[^\W\d_].*?)\s+\(?(?P<num>{_NUM})\s*(?P<unit>[^\W\d_]+)?\.?\)?$"
 )
 
 

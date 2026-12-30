@@ -1,0 +1,13 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "HA ClickList",
+        "description": "Set up HA ClickList? No further input is needed."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "HA ClickList is already set up."
+    }
+  }
+}
