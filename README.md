@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/logo.png" alt="HA ClickList – Listen einfach verwaltet" width="480"></p>
+
 # HA ClickList
 
 Listen für Home Assistant: To-do-Listen, Einkaufslisten, Packlisten – lokal, schnell, familientauglich.
