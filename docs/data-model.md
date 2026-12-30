@@ -57,6 +57,7 @@ Tiefkühl, Getränke, Vorrat & Konserven, Snacks & Süßes, Haushalt, Drogerie, 
 | color / icon | str? | |
 | category_order | list[uuid]? | optionale Laufweg-Reihenfolge; leer = globale |
 | hidden_categories | list[uuid] | in dieser Liste ausgeblendete Kategorien |
+| cleanup_days | int | Abgehakte nach X Tagen entfernen (Standard 7, 0 = nie) |
 | created_at | datetime | |
 
 ### Item
@@ -104,7 +105,7 @@ Abgehakte Items bleiben als „Erledigt" in der Liste (wiederherstellbar) und fl
 - Beim Reconnect: Queue an den Server senden; Konfliktregel **Last-Write-Wins pro Feld** anhand `updated_at`.
 - Abhaken gewinnt gegen gleichzeitiges Bearbeiten; Löschen nur, wenn das Item danach nicht geändert wurde.
 
-## Offene Entscheidungen
-- Produktgedächtnis global (Annahme) oder optional pro Liste?
-- Mengenlogik bei Duplikaten: Menge addieren, nachfragen oder zweite Zeile?
-- Soll abgehaktes automatisch nach X Tagen aufgeräumt werden?
+## Entscheidungen
+- Produktgedächtnis ist **global** für alle Listen.
+- Steht ein Produkt schon offen auf der Liste, wird die **Menge addiert** (mit kurzem Hinweis). Gleiche Einheit vorausgesetzt, sonst zweite Zeile.
+- Aufräumen abgehakter Items ist **pro Liste einstellbar** (`List.cleanup_days`, Standard 7, 0 = nie). Das Produktgedächtnis bleibt erhalten.
