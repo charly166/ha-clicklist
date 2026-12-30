@@ -64,6 +64,7 @@ def _apply_one(m: Manager, op: dict[str, Any], user: str | None) -> dict[str, An
         r = m.add_item(
             op["list_id"], op["text"], user=user, qty=op.get("qty"), unit_id=op.get("unit_id"),
             category_id=op.get("category_id"), note=op.get("note"), item_id=op.get("id"),
+            hint_qty=op.get("hint_qty"), hint_unit=op.get("hint_unit"),
         )
         return {"item_id": r.item.id, "merged": r.merged, "reopened": r.reopened}
     if kind == "check":

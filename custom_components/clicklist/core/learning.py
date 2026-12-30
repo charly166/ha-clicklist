@@ -9,6 +9,9 @@ from .keywords import SHOPPING_CATEGORY_KEYWORDS, UNIT_KEYWORDS
 from .models import Category, ClickListError, Data, Product, new_id
 from .parser import ParsedEntry
 
+# Sinnvolle Startmenge je Einheit, wenn nichts angegeben wurde (500 g Hack statt 1 g)
+DEFAULT_QTY = {"g": 500.0, "kg": 1.0, "ml": 500.0, "l": 1.0}
+
 _CLEAN = re.compile(r"[^\w\s-]", re.UNICODE)
 
 
@@ -107,7 +110,7 @@ def resolve_product(
         key=key,
         category_id=guess_category(data, type_, key).id,
         unit_id=unit,
-        default_qty=parsed.qty or 1.0,
+        default_qty=parsed.qty or DEFAULT_QTY.get(unit, 1.0),
         last_used=iso(now),
     )
     data.products[product.id] = product

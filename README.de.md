@@ -12,7 +12,7 @@ Listen für Home Assistant: heute Einkaufslisten, als Nächstes Packlisten und T
 - **Mehrere Einkaufslisten**, jede als native `todo`-Entity (funktioniert mit Assist, Automationen, Alexa über die HA-To-do-Liste)
 - **Produktgedächtnis:** Jedes Produkt merkt sich Kategorie und Einheit – Bananen in Stück, Hack in Gramm. Korrekturen werden gelernt.
 - **Farbige Kategorien** (z. B. Obst & Gemüse = grün), je Liste in deinem eigenen Laufweg sortierbar
-- **Schnelles Hinzufügen:** `3 Bananen` oder `500 g Hack` tippen, Autocomplete, Chips für Häufiges, Mengen werden zusammengeführt
+- **Schnelles Hinzufügen:** `3 Bananen` oder `500 g Hack` tippen oder den Mengen-Stepper (− / +, mit Einheit) neben dem Produktfeld nutzen; Autocomplete, Chips für Häufiges, Mengen werden zusammengeführt
 - **Einkaufsmodus:** große Zeilen, Fortschrittsbalken, Abhaken per Tipp, „Gerade abgehakt" mit Rückgängig
 - **Live-Sync** auf allen Geräten und **Offline-Queue** – Änderungen bei Verbindungsabbruch werden später gesendet
 - **Sicherung und Wiederherstellung** als JSON, automatisches Aufräumen abgehakter Artikel (je Liste)

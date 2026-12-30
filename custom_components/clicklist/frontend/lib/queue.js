@@ -38,11 +38,13 @@ function pendingItem(snap, op, nowIso) {
   let name = String(op.text || "").trim();
   let qty = op.qty ?? 1;
   const m = QTY_PREFIX.exec(name);
+  let unit = op.unit_id;
   if (m) { qty = op.qty ?? parseFloat(m[1].replace(",", ".")); name = m[2]; }
+  else if (op.hint_qty != null && op.hint_unit) { qty = op.qty ?? op.hint_qty; unit = unit || op.hint_unit; }
   if (!name) return null;
   return {
     id: op.id, list_id: list.id, name: name[0].toUpperCase() + name.slice(1), category_id: op.category_id || other?.id,
-    qty, unit_id: op.unit_id || "pcs", product_id: null, note: op.note || null, checked: false,
+    qty, unit_id: unit || "pcs", product_id: null, note: op.note || null, checked: false,
     added_at: nowIso, checked_at: null, pending: true,
   };
 }

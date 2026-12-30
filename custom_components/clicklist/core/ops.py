@@ -69,11 +69,17 @@ def add_item(
     data: Data, list_id: str, text: str, now: datetime, *, user: str | None = None,
     qty: float | None = None, unit_id: str | None = None, category_id: str | None = None,
     note: str | None = None, item_id: str | None = None,
+    hint_qty: float | None = None, hint_unit: str | None = None,
 ) -> AddResult:
+    """Hinzufügen. `hint_*` (Mengen-Stepper der Oberfläche) gelten nur, wenn der Text keine Menge enthält."""
     lst = _list(data, list_id)
     if item_id and item_id in data.items:  # erneutes Senden (Offline-Queue): idempotent
         return AddResult(data.items[item_id])
     parsed: ParsedEntry = parse_entry(text)
+    if parsed.qty is None and hint_qty is not None and hint_unit:
+        if hint_unit not in data.units:
+            raise ClickListError(f"Unbekannte Einheit: {hint_unit}")
+        parsed = ParsedEntry(parsed.name, hint_qty, hint_unit)
     product, created = learning.resolve_product(data, lst.type, parsed, now)
     use_qty = qty if qty is not None else (parsed.qty if parsed.qty is not None else product.default_qty)
     use_unit = unit_id or parsed.unit_id or product.unit_id

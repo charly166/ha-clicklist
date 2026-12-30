@@ -1,5 +1,6 @@
 /* HA ClickList – Sidebar-Panel (Vanilla Web Component, kein Build-Schritt) */
 import { applyQueue, isConnectionError } from "./lib/queue.js";
+import { createStepper, STEPPER_CSS } from "./lib/stepper.js";
 
 const I18N = {
   de: {
@@ -42,6 +43,7 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const fmtQty = (q) => String(Math.round(q * 1000) / 1000).replace(".", ",");
 
 const STYLE = `
+${STEPPER_CSS}
 :host { display:block; height:100%; background:var(--primary-background-color); color:var(--primary-text-color); font-family:var(--paper-font-body1_-_font-family, Roboto, sans-serif); }
 * { box-sizing:border-box; }
 [hidden] { display:none !important; }
@@ -53,8 +55,8 @@ header button:hover { background:rgba(255,255,255,.15); }
 .tabs { display:flex; gap:6px; overflow-x:auto; padding:10px 0 4px; }
 .tab { border:1px solid var(--divider-color); background:var(--card-background-color); color:var(--primary-text-color); padding:6px 14px; border-radius:18px; cursor:pointer; white-space:nowrap; font-size:14px; }
 .tab.active { background:var(--primary-color); color:var(--text-primary-color,#fff); border-color:var(--primary-color); }
-.addbar { position:relative; margin:10px 0 6px; display:flex; gap:8px; }
-.addbar input { flex:1; min-width:0; font-size:16px; padding:12px 14px; border-radius:10px; border:1px solid var(--divider-color); background:var(--card-background-color); color:var(--primary-text-color); }
+.addbar { position:relative; margin:10px 0 6px; display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+.addbar #add { flex:1 1 200px; min-width:0; font-size:16px; padding:12px 14px; border-radius:10px; border:1px solid var(--divider-color); background:var(--card-background-color); color:var(--primary-text-color); }
 .btn { border:none; border-radius:10px; padding:10px 16px; font-size:15px; cursor:pointer; background:var(--primary-color); color:var(--text-primary-color,#fff); }
 .btn.secondary { background:var(--secondary-background-color); color:var(--primary-text-color); }
 .btn.danger { background:var(--error-color,#db4437); color:#fff; }
@@ -170,7 +172,7 @@ class ClickListPanel extends HTMLElement {
       <div class="wrap">
         <div class="tabs" id="tabs"></div>
         <div id="addzone">
-          <div class="addbar"><input id="add" type="text" autocomplete="off" enterkeyhint="done"><button class="btn" id="addbtn"></button><div class="sugg" id="sugg" hidden></div></div>
+          <div class="addbar"><input id="add" type="text" autocomplete="off" enterkeyhint="done"><span id="stepper-slot"></span><button class="btn" id="addbtn"></button><div class="sugg" id="sugg" hidden></div></div>
           <div class="chips" id="chips"></div>
         </div>
         <div id="content"></div>
@@ -178,6 +180,9 @@ class ClickListPanel extends HTMLElement {
       <div id="modal"></div>`;
     const $ = (s) => this.shadowRoot.querySelector(s);
     const input = $("#add");
+    this._stepper = createStepper(document, { onSubmit: () => this._addFromInput() });
+    $("#stepper-slot").replaceWith(this._stepper.el);
+    this._known = false;
     input.addEventListener("input", () => this._onInput());
     input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); this._addFromInput(); } if (e.key === "Escape") this._hideSugg(); });
     input.addEventListener("blur", () => setTimeout(() => this._hideSugg(), 150));
@@ -187,6 +192,7 @@ class ClickListPanel extends HTMLElement {
       const el = e.target.closest("[data-name]");
       if (!el) return;
       input.value = el.dataset.name; this._hideSugg(); input.focus();
+      this._prefill(el.dataset.name, Number(el.dataset.qty), el.dataset.unit);
     });
     $("#chips").addEventListener("click", (e) => {
       const el = e.target.closest("[data-name]");
@@ -319,6 +325,11 @@ class ClickListPanel extends HTMLElement {
     $("#addbtn").textContent = t.add;
     if (!this._snap) { $("#content").innerHTML = `<div class="empty">${t.loading}</div>`; return; }
     this._eff = applyQueue(this._snap, this._queue, new Date().toISOString());
+    const unitsKey = JSON.stringify(this._eff.units) + (this._hass?.language || "");
+    if (unitsKey !== this._unitsKey) {
+      this._unitsKey = unitsKey;
+      this._stepper.setUnits(this._eff.units, (u) => this._unitLabel(u));
+    }
     this._renderStatus();
     const settings = this._view === "settings";
     $("#addzone").hidden = settings || this._shop;
@@ -406,15 +417,28 @@ class ClickListPanel extends HTMLElement {
     const list = this._list();
     if (!text || !list) return;
     input.value = ""; clearTimeout(this._suggTimer); this._hideSugg();
-    this._apply([{ op: "add", list_id: list.id, text }]);
+    const op = { op: "add", list_id: list.id, text };
+    const st = this._stepper.get();
+    if (st.touched || this._known) { op.hint_qty = st.qty; op.hint_unit = st.unit; }
+    this._stepper.reset(); this._known = false;
+    this._apply([op]);
     input.focus();
+  }
+  _prefill(_name, qty, unit) {
+    if (this._stepper.get().touched) return;  // manuelle Wahl hat Vorrang
+    this._stepper.set(qty, unit, false);
+    this._known = true;
   }
   _hideSugg() { this.shadowRoot.querySelector("#sugg").hidden = true; }
   _onInput() {
     clearTimeout(this._suggTimer);
     const prefix = this.shadowRoot.querySelector("#add").value.trim();
     const list = this._list();
-    if (!prefix || !list) { this._hideSugg(); return; }
+    if (!prefix || !list) {
+      this._hideSugg();
+      if (!prefix && !this._stepper.get().touched) { this._stepper.reset(); this._known = false; }
+      return;
+    }
     this._suggTimer = setTimeout(async () => {
       // Menge/Einheit vor dem Namen für die Suche entfernen („3 ban" → „ban")
       const q = prefix.replace(/^\d+(?:[.,]\d+)?\s*(?:x|×|stk|g|kg|ml|l)?\s+/i, "");
@@ -425,9 +449,13 @@ class ClickListPanel extends HTMLElement {
         const cats = this._cats();
         // veraltete Antwort (Eingabe wurde inzwischen geändert/abgeschickt) verwerfen
         if (this.shadowRoot.querySelector("#add").value.trim() !== prefix) return;
+        // Bekanntes Produkt exakt getippt → Stepper aus dem Gedächtnis vorbelegen
+        const exact = res.suggestions.find((s) => s.name.toLowerCase() === q.toLowerCase());
+        if (exact) this._prefill(exact.name, exact.default_qty, exact.unit_id);
+        else if (!this._stepper.get().touched && this._known) { this._stepper.reset(); this._known = false; }
         if (!res.suggestions.length) { box.hidden = true; return; }
         box.innerHTML = res.suggestions.map((s) =>
-          `<div data-name="${esc(s.name)}"><span class="dot" style="background:${cats[s.category_id]?.color || "#999"}"></span>${esc(s.name)}</div>`).join("");
+          `<div data-name="${esc(s.name)}" data-qty="${s.default_qty}" data-unit="${esc(s.unit_id)}"><span class="dot" style="background:${cats[s.category_id]?.color || "#999"}"></span>${esc(s.name)}</div>`).join("");
         box.hidden = false;
       } catch (_) { /* Vorschläge sind optional */ }
     }, 120);

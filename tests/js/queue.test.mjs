@@ -67,3 +67,12 @@ test("connection error detection", () => {
   assert.ok(isConnectionError(3));
   assert.ok(!isConnectionError({ code: "invalid", message: "x" }));
 });
+
+test("offline add uses the stepper hint when the text has no quantity", () => {
+  const s = applyQueue(snap(), [{ op: "add", id: "h1", list_id: "L", text: "hackfleisch", hint_qty: 750, hint_unit: "g" }], "now");
+  const it = s.items.find((i) => i.id === "h1");
+  assert.deepEqual([it.qty, it.unit_id], [750, "g"]);
+  const t = applyQueue(snap(), [{ op: "add", id: "h2", list_id: "L", text: "3 eier", hint_qty: 9, hint_unit: "kg" }], "now");
+  const it2 = t.items.find((i) => i.id === "h2");
+  assert.deepEqual([it2.qty, it2.unit_id], [3, "pcs"]);
+});

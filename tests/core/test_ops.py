@@ -59,6 +59,24 @@ class AddAndLearnTest(unittest.TestCase):
         self.add("1 kg Hack")
         self.assertEqual(len(self.data.items), 2)
 
+    def test_stepper_hint_applies_without_quantity_in_text(self):
+        r = self.add("Hack", hint_qty=750, hint_unit="g").item
+        self.assertEqual((r.qty, r.unit_id), (750, "g"))
+        product = next(p for p in self.data.products.values() if p.name == "Hack")
+        self.assertEqual((product.default_qty, product.unit_id), (750, "g"))
+
+    def test_text_quantity_beats_stepper_hint(self):
+        r = self.add("3 Bananen", hint_qty=9, hint_unit="kg").item
+        self.assertEqual((r.qty, r.unit_id), (3, "pcs"))
+
+    def test_hint_with_unknown_unit_rejected(self):
+        with self.assertRaises(ClickListError):
+            self.add("Milch", hint_qty=2, hint_unit="fass")
+
+    def test_weight_product_without_quantity_starts_sensible(self):
+        r = self.add("Mehl").item
+        self.assertEqual((r.qty, r.unit_id), (500, "g"))
+
     def test_resending_same_client_id_is_idempotent(self):
         first = self.add("2 Bananen", item_id="c1")
         again = self.add("2 Bananen", item_id="c1")

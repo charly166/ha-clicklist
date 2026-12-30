@@ -5,6 +5,8 @@
    show_done: false         # erledigte Artikel anzeigen
 */
 
+import { createStepper, STEPPER_CSS } from "./lib/stepper.js";
+
 const I18N = {
   de: { add_ph: "Artikel hinzufügen …", add: "+", done: "Erledigt", empty: "Die Liste ist leer.", missing: "Liste nicht gefunden:", loading: "Lädt …", list: "Liste (Name oder ID)", title: "Titel", show_done: "Erledigte anzeigen", units: { pcs: "Stk.", pack: "Pck.", g: "g", kg: "kg", ml: "ml", l: "l" } },
   en: { add_ph: "Add item …", add: "+", done: "Done", empty: "The list is empty.", missing: "List not found:", loading: "Loading …", list: "List (name or ID)", title: "Title", show_done: "Show done items", units: { pcs: "pcs", pack: "pack", g: "g", kg: "kg", ml: "ml", l: "l" } },
@@ -13,11 +15,12 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const fmt = (q) => String(Math.round(q * 1000) / 1000).replace(".", ",");
 
 const STYLE = `
+${STEPPER_CSS}
 [hidden] { display:none !important; }
 ha-card { padding-bottom:8px; overflow:hidden; }
 .head { padding:14px 16px 4px; font-size:18px; font-weight:500; }
-.add { display:flex; gap:8px; padding:8px 12px; }
-.add input { flex:1; min-width:0; font-size:15px; padding:9px 12px; border-radius:10px; border:1px solid var(--divider-color); background:var(--card-background-color); color:var(--primary-text-color); }
+.add { display:flex; gap:8px; padding:8px 12px; flex-wrap:wrap; align-items:center; }
+.add input { flex:1 1 140px; min-width:0; font-size:15px; padding:9px 12px; border-radius:10px; border:1px solid var(--divider-color); background:var(--card-background-color); color:var(--primary-text-color); }
 .add button { border:none; border-radius:10px; width:44px; font-size:22px; cursor:pointer; background:var(--primary-color); color:var(--text-primary-color,#fff); }
 .ghead { margin:8px 12px 0; padding:4px 10px; font-size:12px; font-weight:600; border-left:4px solid var(--c); background:color-mix(in srgb, var(--c) 20%, transparent); border-radius:6px 6px 0 0; }
 .row { display:flex; align-items:center; gap:12px; margin:0 12px; padding:9px 10px; border-left:4px solid var(--c); border-bottom:1px solid var(--divider-color); cursor:pointer; }
@@ -87,19 +90,31 @@ class ClickListCard extends HTMLElement {
     const t = this.t, root = this.shadowRoot;
     if (!root.querySelector("ha-card")) {
       root.innerHTML = `<style>${STYLE}</style><ha-card><div class="head" id="head" hidden></div>
-        <div class="add"><input id="in" type="text" autocomplete="off" enterkeyhint="done"><button id="btn">+</button></div><div id="body"></div></ha-card>`;
+        <div class="add"><input id="in" type="text" autocomplete="off" enterkeyhint="done"><span id="slot"></span><button id="btn">+</button></div><div id="body"></div></ha-card>`;
       const input = root.querySelector("#in");
+      this._stepper = createStepper(document, { onSubmit: () => submit() });
+      root.querySelector("#slot").replaceWith(this._stepper.el);
+      this._known = false;
       const submit = () => {
         const text = input.value.trim(), list = this._list();
         if (!text || !list) return;
         input.value = "";
-        this._apply([{ op: "add", list_id: list.id, text }]);
+        const op = { op: "add", list_id: list.id, text };
+        const st = this._stepper.get();
+        if (st.touched || this._known) { op.hint_qty = st.qty; op.hint_unit = st.unit; }
+        this._stepper.reset(); this._known = false;
+        this._apply([op]);
       };
+      input.addEventListener("input", () => this._onInput(input.value.trim()));
       input.addEventListener("keydown", (e) => { if (e.key === "Enter") submit(); });
       root.querySelector("#btn").addEventListener("click", submit);
       root.querySelector("#body").addEventListener("click", (e) => this._click(e));
     }
     root.querySelector("#in").placeholder = t.add_ph;
+    if (this._snap) {
+      const key = JSON.stringify(this._snap.units) + (this._hass?.language || "");
+      if (key !== this._unitsKey) { this._unitsKey = key; this._stepper.setUnits(this._snap.units, (u) => t.units[u] || u); }
+    }
     const body = root.querySelector("#body");
     if (!this._snap) { body.innerHTML = `<div class="msg">${t.loading}</div>`; return; }
     const list = this._list();
@@ -126,6 +141,26 @@ class ClickListCard extends HTMLElement {
       if (this._doneOpen) html += list.view.done.map((id) => items[id]).filter(Boolean).map((it) => row(it, true)).join("");
     }
     body.innerHTML = html;
+  }
+
+  _onInput(text) {
+    clearTimeout(this._suggTimer);
+    const list = this._list();
+    if (!text || !list) {
+      if (!this._stepper.get().touched) { this._stepper.reset(); this._known = false; }
+      return;
+    }
+    this._suggTimer = setTimeout(async () => {
+      const q = text.replace(/^\d+(?:[.,]\d+)?\s*(?:x|×|stk|g|kg|ml|l)?\s+/i, "");
+      if (!q) return;
+      try {
+        const res = await this._hass.callWS({ type: "clicklist/suggest", list_id: list.id, prefix: q });
+        if (this.shadowRoot.querySelector("#in").value.trim() !== text) return;
+        const exact = res.suggestions.find((s) => s.name.toLowerCase() === q.toLowerCase());
+        if (exact && !this._stepper.get().touched) { this._stepper.set(exact.default_qty, exact.unit_id, false); this._known = true; }
+        else if (!exact && !this._stepper.get().touched && this._known) { this._stepper.reset(); this._known = false; }
+      } catch (_) { /* optional */ }
+    }, 150);
   }
 
   _click(e) {

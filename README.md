@@ -12,7 +12,7 @@ Lists for Home Assistant: shopping lists today, packing lists and to-dos next. L
 - **Several shopping lists**, each exposed as a native `todo` entity (works with Assist, automations, Alexa via the HA to-do list)
 - **Product memory:** every product remembers its category and unit – bananas in pieces, mince in grams. Corrections are learned.
 - **Categories with colours** (e.g. fruit & vegetables = green), sorted per list in your own store route
-- **Quick adding:** type `3 bananas` or `500 g mince`, autocomplete, chips for frequent items, quantities are merged
+- **Quick adding:** type `3 bananas` or `500 g mince`, or use the quantity stepper (− / + with unit) next to the product field; autocomplete, chips for frequent items, quantities are merged
 - **Shopping mode:** big rows, progress bar, tap to check off, "just checked" with undo
 - **Live sync** on all devices, and **offline queue** – changes made while the connection drops are sent later
 - **Backup & restore** as JSON, automatic clean-up of checked items (per list)

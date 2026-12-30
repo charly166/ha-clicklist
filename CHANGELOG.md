@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.1
+- Mengen-Stepper (− / Menge / +) neben dem Produktfeld in Panel und Card, Einheit per Antippen wählbar
+- Stepper wird aus dem Produktgedächtnis vorbelegt; Menge im Text („3 Bananen") hat Vorrang
+- Neue Produkte in g/ml/kg/l starten mit sinnvoller Menge (500 g statt 1 g)
+
 ## 0.5.0
 - Dashboard-Card `custom:clicklist-card` (mit Editor, wird automatisch geladen)
 - README auf Deutsch und Englisch, Validierung per hassfest und HACS-Action
