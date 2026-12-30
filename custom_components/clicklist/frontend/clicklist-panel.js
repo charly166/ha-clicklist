@@ -255,13 +255,15 @@ class ClickListPanel extends HTMLElement {
   }
 
   async _flush() {
-    if (this._flushing || !this._queue.length || this._hass?.connection?.connected === false) return;
+    if (this._flushing || this._offline || !this._queue.length || this._hass?.connection?.connected === false) return;
     this._flushing = true;
+    let again = false;
     const batch = this._queue.slice();
     try {
       const res = await this._call({ type: "clicklist/apply", ops: batch });
       this._queue = this._queue.slice(batch.length);
       this._saveQueue();
+      again = this._queue.length > 0;  // währenddessen Dazugekommenes gleich hinterherschicken
       const failed = res.results.filter((r) => !r.ok);
       if (failed.length) this._toast(failed[0].error);
     } catch (err) {
@@ -273,6 +275,7 @@ class ClickListPanel extends HTMLElement {
     } finally {
       this._flushing = false;
       this._render();
+      if (again) this._flush();
     }
   }
 
