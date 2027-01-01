@@ -136,12 +136,15 @@ header button:hover { background:rgba(255,255,255,.15); }
 header button.on { background:rgba(255,255,255,.25); }
 .hint { font-size:12px; opacity:.65; margin-bottom:6px; }
 header { border-bottom:3px solid var(--primary-color); }
-.types { display:flex; flex:1; gap:4px; justify-content:center; min-width:0; }
-.type { display:flex; align-items:center; gap:6px; border:none; background:transparent; color:inherit; padding:6px 12px; border-radius:18px; font-size:14px; cursor:pointer; white-space:nowrap; }
+header { container-type:inline-size; }
+.types { display:flex; flex:1; gap:4px; justify-content:center; min-width:0; overflow-x:auto; scrollbar-width:none; }
+.types::-webkit-scrollbar { display:none; }
+header > button { flex-shrink:0; }
+.type { flex-shrink:0; display:flex; align-items:center; gap:6px; border:none; background:transparent; color:inherit; padding:6px 12px; border-radius:18px; font-size:14px; cursor:pointer; white-space:nowrap; }
 .type ha-icon { --mdc-icon-size:22px; }
 .type.active, .type.active:hover { background:var(--primary-color); color:var(--text-primary-color,#fff); }
-@media (max-width:760px) { header h1 { display:none; } }
-@media (max-width:560px) { .type span { display:none; } .type.active span { display:inline; } }
+@container (max-width:900px) { header h1 { display:none; } }
+@container (max-width:620px) { .type span { display:none; } .type.active span { display:inline; } }
 .tab { border-left-width:5px; border-left-color:var(--lc, var(--divider-color)); display:flex; align-items:center; gap:6px; }
 .tab.active { background:var(--lc, var(--primary-color)); border-color:var(--lc, var(--primary-color)); color:#fff; }
 .av { width:28px; height:28px; border-radius:50%; border:2px solid var(--divider-color); background:var(--secondary-background-color); color:var(--primary-text-color); font-size:12px; font-weight:700; display:flex; align-items:center; justify-content:center; overflow:hidden; padding:0; cursor:pointer; flex:none; filter:grayscale(1); opacity:.7; }

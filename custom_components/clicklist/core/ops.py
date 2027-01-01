@@ -11,6 +11,7 @@ from .models import (
     LIST_COLORS, PRIORITIES, TYPES, Category, ClickList, ClickListError, Data, Item, Template, new_id,
 )
 from .parser import ParsedEntry, parse_for_type
+from .sorting import name_key
 
 
 # ---------- Listen ----------
@@ -42,7 +43,7 @@ def reorder_lists(data: Data, list_ids: list[str]) -> None:
 def assign_list_colors(data: Data) -> None:
     """Listen ohne Farbe (ältere Daten) bekommen nacheinander eine freie Palettenfarbe."""
     used = {x.color for x in data.lists.values() if x.color}
-    for lst in sorted(data.lists.values(), key=lambda x: (x.created_at, x.name.casefold())):
+    for lst in sorted(data.lists.values(), key=lambda x: (x.created_at, name_key(x.name))):
         if not lst.color:
             lst.color = next((c for c in LIST_COLORS if c not in used), LIST_COLORS[len(used) % len(LIST_COLORS)])
             used.add(lst.color)

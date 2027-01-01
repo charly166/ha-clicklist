@@ -2,14 +2,23 @@
 
 from __future__ import annotations
 
+import unicodedata
+
 from .models import Category, ClickListError, Data, Item
 
 _PRIO = {"high": 0, "normal": 1, "low": 2}
 
 
+def name_key(name: str) -> tuple[str, str]:
+    """Sortierschlüssel für Namen: Ä/Ö/Ü/é … zählen wie A/O/U/e (Äpfel steht bei A, nicht hinter Z)."""
+    folded = name.casefold()
+    base = "".join(ch for ch in unicodedata.normalize("NFD", folded) if not unicodedata.combining(ch))
+    return (base, folded)
+
+
 def item_sort_key(item: Item, type_: str):
     """To-dos: fällig zuerst (ohne Datum zuletzt), dann Priorität, dann Name."""
-    name = item.name.casefold()
+    name = name_key(item.name)
     if type_ == "todo":
         return (item.due is None, item.due or "", _PRIO.get(item.priority, 1), name)
     return (name,)
@@ -21,7 +30,7 @@ def category_sequence(data: Data, list_id: str) -> list[Category]:
         raise ClickListError("Unbekannte Liste")
     cats = {c.id: c for c in data.categories.values() if c.type == lst.type}
     ordered = [cats.pop(cid) for cid in lst.category_order if cid in cats]
-    ordered += sorted(cats.values(), key=lambda c: (c.sort, c.name.casefold()))
+    ordered += sorted(cats.values(), key=lambda c: (c.sort, name_key(c.name)))
     return ordered
 
 

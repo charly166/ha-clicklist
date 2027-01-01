@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.1
+- Sortierung: Umlaute zählen als Grundbuchstabe – „Äpfel“ steht jetzt bei A statt hinter Z (Artikel, Kategorien, Listen, Vorlagen)
+- Kopfzeile: Die Rubrik-Leiste überdeckt bei engem Layout nicht mehr das Einkaufswagen-Symbol (Labels richten sich nach der Breite der Kopfzeile)
+- README aktualisiert
+
 ## 0.9.0
 - Reihenfolge der Listen änderbar: ▲/▼ je Liste in den Einstellungen der Rubrik; neue Listen kommen ans Ende
 

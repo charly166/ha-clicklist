@@ -178,6 +178,13 @@ class CategoryTest(unittest.TestCase):
 
 
 class SortingTest(unittest.TestCase):
+    def test_umlauts_sort_like_base_letter(self):
+        data, lst = make()
+        for t in ("Zwiebeln", "Äpfel", "Birnen", "Orangen", "Öl", "Zitronen", "Ananas"):
+            ops.add_item(data, lst.id, t, T0, category_id=cat(data, "shopping", "produce").id)
+        names = [i.name for i in group_items(data, lst.id)["groups"][0]["items"]]
+        self.assertEqual(names, ["Ananas", "Äpfel", "Birnen", "Öl", "Orangen", "Zitronen", "Zwiebeln"])
+
     def test_grouped_by_category_order_and_done_separate(self):
         data, lst = make()
         for t in ("Milch", "Banane", "Brot", "Apfel"):

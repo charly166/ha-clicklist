@@ -7,12 +7,13 @@ from typing import Any
 from . import learning
 from .manager import Manager
 from .models import ClickListError
+from .sorting import name_key
 
 
 def snapshot(manager: Manager) -> dict[str, Any]:
     d = manager.data
     lists = []
-    for lst in sorted(d.lists.values(), key=lambda x: (x.sort, x.created_at, x.name.casefold())):
+    for lst in sorted(d.lists.values(), key=lambda x: (x.sort, x.created_at, name_key(x.name))):
         view = manager.grouped(lst.id)
         open_products = {i.product_id for g in view["groups"] for i in g["items"] if i.product_id}
         lists.append({
@@ -37,7 +38,7 @@ def snapshot(manager: Manager) -> dict[str, Any]:
         "settings": d.settings,
         "templates": [
             {"id": t.id, "type": t.type, "name": t.name, "count": len(t.items), "persons": t.persons}
-            for t in sorted(d.templates.values(), key=lambda t: t.name.casefold())
+            for t in sorted(d.templates.values(), key=lambda t: name_key(t.name))
         ],
     }
 
