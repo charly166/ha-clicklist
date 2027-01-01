@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.4
+- Kein seitliches Springen mehr zwischen kurzen und langen Listen: Die Scrollleiste bleibt immer sichtbar, die zentrierte Spalte behält ihre Position
+- Listen-Tabs wieder mit dem Farbrand links (Farbpunkt aus 0.9.3 zurückgenommen)
+
 ## 0.9.3
 - Listen-Tabs: gleicher Aufbau für aktive und inaktive Tabs (Farbpunkt statt 5-px-Farbrand links) – kein optischer Versatz mehr zwischen der aktiven und den anderen Listen
 
