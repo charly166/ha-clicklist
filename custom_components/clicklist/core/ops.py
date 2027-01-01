@@ -8,7 +8,7 @@ from datetime import date, datetime, timedelta
 from . import learning
 from .defaults import ensure_defaults
 from .models import (
-    LIST_COLORS, PRIORITIES, TYPES, Category, ClickList, ClickListError, Data, Item, Template, new_id,
+    LIST_COLORS, PRIORITIES, check_color, check_id, TYPES, Category, ClickList, ClickListError, Data, Item, Template, new_id,
 )
 from .parser import ParsedEntry, parse_for_type
 from .sorting import name_key
@@ -25,7 +25,9 @@ def create_list(data: Data, type_: str, name: str, now: datetime, *, lang: str =
     ensure_defaults(data, type_, lang)
     if type_ != "shopping":
         extra.setdefault("cleanup_days", 0)  # Packlisten werden zurückgesetzt, nicht aufgeräumt
-    if not extra.get("color"):  # jede neue Liste bekommt die nächste Farbe der Palette
+    if extra.get("color"):
+        check_color(extra["color"])
+    else:  # jede neue Liste bekommt die nächste Farbe der Palette
         used = {x.color for x in data.lists.values()}
         extra["color"] = next((c for c in LIST_COLORS if c not in used), LIST_COLORS[len(data.lists) % len(LIST_COLORS)])
     extra.setdefault("sort", max((x.sort for x in data.lists.values()), default=-1) + 1)  # neue Liste ans Ende
@@ -129,6 +131,8 @@ def add_item(
     due: str | None = None, priority: str | None = None,
 ) -> AddResult:
     """Hinzufügen. `hint_*` (Mengen-Stepper der Oberfläche) gelten nur, wenn der Text keine Menge enthält."""
+    if item_id:
+        check_id(item_id, "Eintrags-ID")
     lst = _list(data, list_id)
     if item_id and item_id in data.items:  # erneutes Senden (Offline-Queue): idempotent
         return AddResult(data.items[item_id])
@@ -278,7 +282,7 @@ def add_category(data: Data, type_: str, name: str, color: str = "#9E9E9E", icon
     if not name:
         raise ClickListError("Name fehlt")
     sort = max((c.sort for c in data.categories.values() if c.type == type_), default=-1) + 1
-    cat = Category(id=new_id(), type=type_, name=name, color=color, icon=icon, sort=sort)
+    cat = Category(id=new_id(), type=type_, name=name, color=check_color(color), icon=icon, sort=sort)
     data.categories[cat.id] = cat
     return cat
 
@@ -287,6 +291,8 @@ def update_category(data: Data, category_id: str, **changes) -> Category:
     cat = data.categories.get(category_id)
     if not cat:
         raise ClickListError("Unbekannte Kategorie")
+    if changes.get("color") is not None:
+        check_color(changes["color"])
     for key in ("name", "color", "icon", "sort"):
         if key in changes and changes[key] is not None:
             setattr(cat, key, changes[key])

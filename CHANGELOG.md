@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.2
+- Sicherheit: Eintrags-IDs werden serverseitig nur noch als 32 Hex-Zeichen akzeptiert (auch beim Backup-Import), Kategorie- und Listenfarben nur als `#RRGGBB`; im Frontend (Panel und Card) laufen alle IDs und Farben durch `esc()` – verhindert eingeschleustes HTML/Script in fremden Sitzungen
+- Der stündliche Aufräum-Lauf und das Speichern beim Entladen laufen jetzt im Event-Loop (`@callback` bzw. `async`) statt in einem Worker-Thread
+
 ## 0.9.1
 - Sortierung: Umlaute zählen als Grundbuchstabe – „Äpfel“ steht jetzt bei A statt hinter Z (Artikel, Kategorien, Listen, Vorlagen)
 - Kopfzeile: Die Rubrik-Leiste überdeckt bei engem Layout nicht mehr das Einkaufswagen-Symbol (Labels richten sich nach der Breite der Kopfzeile)

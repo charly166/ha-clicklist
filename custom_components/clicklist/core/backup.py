@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from .models import TYPES, ClickListError, Data
+from .models import TYPES, ClickListError, Data, valid_color, valid_id
 
 FORMAT = "clicklist-backup"
 VERSION = 1
@@ -15,7 +15,20 @@ def export_data(data: Data) -> dict[str, Any]:
 
 
 def validate(data: Data) -> None:
-    """Referenzen prüfen, damit kein kaputtes Backup den Zustand zerstört."""
+    """Referenzen, IDs und Farben prüfen, damit kein kaputtes oder manipuliertes Backup den Zustand zerstört."""
+    for kind, entries in (
+        ("Kategorie", data.categories), ("Liste", data.lists), ("Eintrag", data.items),
+        ("Produkt", data.products), ("Vorlage", data.templates),
+    ):
+        for key, entry in entries.items():
+            if not valid_id(key) or not valid_id(entry.id) or key != entry.id:
+                raise ClickListError(f"{kind}: ungültige ID")
+    for cat in data.categories.values():
+        if not valid_color(cat.color):
+            raise ClickListError(f"Kategorie {cat.name!r}: ungültige Farbe")
+    for lst in data.lists.values():
+        if lst.color and not valid_color(lst.color):
+            raise ClickListError(f"Liste {lst.name!r}: ungültige Farbe")
     for cat in data.categories.values():
         if cat.type not in TYPES:
             raise ClickListError(f"Kategorie {cat.name!r}: unbekannter Bereich {cat.type!r}")

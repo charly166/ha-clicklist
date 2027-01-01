@@ -45,10 +45,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: ClickListConfigEntry) ->
     manager.cleanup()
     entry.runtime_data = manager
 
-    entry.async_on_unload(
-        async_track_time_interval(hass, lambda _now: manager.cleanup(), timedelta(hours=1))
-    )
-    entry.async_on_unload(lambda: store.async_save_now(data))
+    @callback
+    def _hourly_cleanup(_now) -> None:
+        # @callback: läuft im Event-Loop; cleanup() ändert gemeinsame Daten und sendet Dispatcher-Signale
+        manager.cleanup()
+
+    entry.async_on_unload(async_track_time_interval(hass, _hourly_cleanup, timedelta(hours=1)))
+    async def _save_on_unload() -> None:
+        await store.async_save_now(data)
+
+    entry.async_on_unload(_save_on_unload)
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     version = (await async_get_integration(hass, DOMAIN)).version

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import uuid
 from dataclasses import asdict, dataclass, field, fields
 from typing import Any
@@ -9,6 +10,31 @@ from typing import Any
 PRIORITIES = ("high", "normal", "low")
 TYPES = ("shopping", "packing", "todo")
 LIST_COLORS = ("#039BE5", "#43A047", "#F57C00", "#8E24AA", "#E53935", "#00897B", "#5E35B1", "#D81B60", "#6D4C41", "#546E7A")
+
+
+_ID_RE = re.compile(r"[0-9a-f]{32}")
+_COLOR_RE = re.compile(r"#[0-9a-fA-F]{6}")
+
+
+def valid_id(value: Any) -> bool:
+    """IDs sind immer 32 Hex-Zeichen (new_id); alles andere kommt nicht in den Zustand."""
+    return isinstance(value, str) and _ID_RE.fullmatch(value) is not None
+
+
+def valid_color(value: Any) -> bool:
+    return isinstance(value, str) and _COLOR_RE.fullmatch(value) is not None
+
+
+def check_id(value: Any, what: str = "ID") -> str:
+    if not valid_id(value):
+        raise ClickListError(f"Ungültige {what}")
+    return value
+
+
+def check_color(value: Any) -> str:
+    if not valid_color(value):
+        raise ClickListError("Ungültige Farbe (erwartet #RRGGBB)")
+    return value
 
 
 def new_id() -> str:

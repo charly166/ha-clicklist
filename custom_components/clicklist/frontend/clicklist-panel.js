@@ -482,13 +482,13 @@ class ClickListPanel extends HTMLElement {
     pf.title = t.people_filter;
     pf.innerHTML = people.map((p) => this._avatar(p, { on: this._pp.includes(p.id), attr: `data-pp="${esc(p.id)}"` })).join("");
     $("#tabs").innerHTML = lists.map((l) =>
-      `<button class="tab ${list && l.id === list.id ? "active" : ""}" style="--lc:${esc(this._color(l))}" data-list="${l.id}">${esc(l.name)}${(l.persons || []).map((id) => this._person(id)).filter(Boolean).map((p) => this._avatar(p, { cls: "mini" })).join("")}</button>`).join("");
+      `<button class="tab ${list && l.id === list.id ? "active" : ""}" style="--lc:${esc(this._color(l))}" data-list="${esc(l.id)}">${esc(l.name)}${(l.persons || []).map((id) => this._person(id)).filter(Boolean).map((p) => this._avatar(p, { cls: "mini" })).join("")}</button>`).join("");
     if (!list) { $("#content").innerHTML = `<div class="empty">${t.empty}</div>`; $("#chips").innerHTML = ""; return; }
     this._listId = list.id;
     const cats = this._cats(), items = this._items();
 
     $("#chips").innerHTML = (list.frequent || []).length
-      ? (list.frequent).map((p) => `<button class="chip" style="border-left-color:${cats[p.category_id]?.color || "#999"}" data-name="${esc(p.name)}">${esc(p.name)}</button>`).join("")
+      ? (list.frequent).map((p) => `<button class="chip" style="border-left-color:${esc(cats[p.category_id]?.color || "#999")}" data-name="${esc(p.name)}">${esc(p.name)}</button>`).join("")
       : "";
 
     const row = (it, done) => {
@@ -496,8 +496,8 @@ class ClickListPanel extends HTMLElement {
       const q = (it.qty === 1 && it.unit_id === "pcs") || !shopping ? "" : `<span class="qty">${fmtQty(it.qty)} ${esc(this._unitLabel(it.unit_id))}</span>`;
       const dueB = it.due ? this._dueBadge(it) : "";
       const prioB = it.priority === "high" ? `<span class="prio-high" title="${esc(t.prios.high)}">!</span>` : it.priority === "low" ? `<span class="prio-low" title="${esc(t.prios.low)}">↓</span>` : "";
-      return `<div class="row ${done ? "done" : ""} ${it.pending ? "pending" : ""}" style="--c:${c}" data-item="${it.id}">
-        <button class="chk" data-check="${it.id}" aria-label="check">${done ? "✓" : ""}</button>
+      return `<div class="row ${done ? "done" : ""} ${it.pending ? "pending" : ""}" style="--c:${esc(c)}" data-item="${esc(it.id)}">
+        <button class="chk" data-check="${esc(it.id)}" aria-label="check">${done ? "✓" : ""}</button>
         <div class="name">${prioB}${esc(it.name)}${it.note ? `<span class="note">${esc(it.note)}</span>` : ""}</div>${dueB}${q}</div>`;
     };
     const view = list.view;
@@ -509,7 +509,7 @@ class ClickListPanel extends HTMLElement {
     }
     for (const g of list.view.groups) {
       const c = cats[g.category_id];
-      html += `<div class="group" style="--c:${c?.color || "#9E9E9E"}"><div class="ghead"><span>${esc(c?.name || "")}</span></div>
+      html += `<div class="group" style="--c:${esc(c?.color || "#9E9E9E")}"><div class="ghead"><span>${esc(c?.name || "")}</span></div>
         ${g.item_ids.map((id) => items[id]).filter(Boolean).map((it) => row(it, false)).join("")}</div>`;
     }
     if (!list.view.groups.length) html += `<div class="empty">${t.empty}</div>`;
@@ -613,7 +613,7 @@ class ClickListPanel extends HTMLElement {
         else if (!this._stepper.get().touched && this._known) { this._stepper.reset(); this._known = false; }
         if (!res.suggestions.length) { box.hidden = true; return; }
         box.innerHTML = res.suggestions.map((s) =>
-          `<div data-name="${esc(s.name)}" data-qty="${s.default_qty}" data-unit="${esc(s.unit_id)}"><span class="dot" style="background:${cats[s.category_id]?.color || "#999"}"></span>${esc(s.name)}</div>`).join("");
+          `<div data-name="${esc(s.name)}" data-qty="${esc(s.default_qty)}" data-unit="${esc(s.unit_id)}"><span class="dot" style="background:${esc(cats[s.category_id]?.color || "#999")}"></span>${esc(s.name)}</div>`).join("");
         box.hidden = false;
       } catch (_) { /* Vorschläge sind optional */ }
     }, 120);
@@ -635,7 +635,7 @@ class ClickListPanel extends HTMLElement {
       ${shopping ? `<label>${t.qty}</label><div id="e-stepper"></div>` : ""}
       ${list.type === "todo" ? `<label>${t.due}</label><input type="date" id="e-due" value="${esc((it.due || "").slice(0, 10))}">
       <label>${t.prio}</label><select id="e-prio">${["high", "normal", "low"].map((k) => `<option value="${k}" ${k === (it.priority || "normal") ? "selected" : ""}>${esc(t.prios[k])}</option>`).join("")}</select>` : ""}
-      <label>${t.category}</label><select id="e-cat">${cats.map((c) => `<option value="${c.id}" ${c.id === it.category_id ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select>
+      <label>${t.category}</label><select id="e-cat">${cats.map((c) => `<option value="${esc(c.id)}" ${c.id === it.category_id ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select>
       <label>${t.note}</label><input type="text" id="e-note" value="${esc(it.note || "")}">
       <label class="check"><input type="checkbox" id="e-learn" checked>${t.learn}</label>
       <div class="buttons"><button class="btn danger" id="e-del">${t.delete}</button><span style="flex:1"></span>
@@ -689,21 +689,21 @@ class ClickListPanel extends HTMLElement {
     const people = this._people();
     html += `<div class="card"><h2>${t.lists} · ${esc(t.rub[ty])}</h2>`;
     lists.forEach((l, i) => {
-      html += `<div class="line" data-list-row="${l.id}"><button class="icon" data-list-up title="${t.up}" ${i === 0 ? "disabled" : ""}>▲</button><button class="icon" data-list-down title="${t.down}" ${i === lists.length - 1 ? "disabled" : ""}>▼</button><input type="color" data-list-color value="${esc(this._color(l))}" title="${esc(t.color)}"><input type="text" data-list-name value="${esc(l.name)}">
-        <span title="${esc(t.cleanup)}">🧹</span><input type="number" min="0" style="width:70px" data-list-cleanup value="${l.cleanup_days}" title="${esc(t.cleanup)}">
+      html += `<div class="line" data-list-row="${esc(l.id)}"><button class="icon" data-list-up title="${t.up}" ${i === 0 ? "disabled" : ""}>▲</button><button class="icon" data-list-down title="${t.down}" ${i === lists.length - 1 ? "disabled" : ""}>▼</button><input type="color" data-list-color value="${esc(this._color(l))}" title="${esc(t.color)}"><input type="text" data-list-name value="${esc(l.name)}">
+        <span title="${esc(t.cleanup)}">🧹</span><input type="number" min="0" style="width:70px" data-list-cleanup value="${esc(l.cleanup_days)}" title="${esc(t.cleanup)}">
         ${ty !== "shopping" ? `<button class="icon" data-list-tpl title="${esc(t.save_tpl)}">💾</button>` : ""}
         <button class="icon" data-list-del title="${t.delete}">🗑</button>
         ${people.length ? `<div class="avs" style="flex-basis:100%" title="${esc(t.assigned)}">${people.map((p) => this._avatar(p, { on: (l.persons || []).includes(p.id), attr: `data-lp="${esc(p.id)}"` })).join("")}</div>` : ""}</div>`;
     });
     const tpls = (this._snap.templates || []).filter((x) => x.type === ty);
     html += `<div class="line"><input type="text" id="nl-name" placeholder="${esc(t.list_name)}">
-      ${ty !== "shopping" && tpls.length ? `<select id="nl-tpl"><option value="">${esc(t.no_tpl)}</option>${tpls.map((x) => `<option value="${x.id}">${esc(x.name)} (${x.count})</option>`).join("")}</select>` : ""}
+      ${ty !== "shopping" && tpls.length ? `<select id="nl-tpl"><option value="">${esc(t.no_tpl)}</option>${tpls.map((x) => `<option value="${esc(x.id)}">${esc(x.name)} (${x.count})</option>`).join("")}</select>` : ""}
       <button class="btn small" id="nl-add">${t.new_list}</button></div></div>`;
     if (ty !== "shopping") {
       html += `<div class="card"><h2>${t.templates}</h2>`;
       if (!tpls.length) html += `<div class="hint">${esc(t.no_templates)}</div>`;
       for (const x of tpls) {
-        html += `<div class="line" data-tpl-row="${x.id}"><input type="text" data-tpl-name value="${esc(x.name)}">
+        html += `<div class="line" data-tpl-row="${esc(x.id)}"><input type="text" data-tpl-name value="${esc(x.name)}">
           <span class="who">${x.count} ${esc(t.items_n)}</span>
           <button class="icon" data-tpl-del title="${t.delete}">🗑</button></div>`;
       }
@@ -712,7 +712,7 @@ class ClickListPanel extends HTMLElement {
     const cats = this._snap.categories.filter((c) => c.type === ty);
     html += `<div class="card"><h2>${t.categories} · ${esc(t.rub[ty])}</h2>`;
     cats.forEach((c, i) => {
-      html += `<div class="line" data-cat-row="${c.id}"><input type="color" data-cat-color value="${esc(c.color)}">
+      html += `<div class="line" data-cat-row="${esc(c.id)}"><input type="color" data-cat-color value="${esc(c.color)}">
         <input type="text" data-cat-name value="${esc(c.name)}">
         <button class="icon" data-cat-up title="${t.up}" ${i === 0 ? "disabled" : ""}>▲</button>
         <button class="icon" data-cat-down title="${t.down}" ${i === cats.length - 1 ? "disabled" : ""}>▼</button>
@@ -723,9 +723,9 @@ class ClickListPanel extends HTMLElement {
       <div class="line"><button class="btn small secondary" id="restore" data-type="${ty}">${t.restore}</button></div></div>`;
     for (const l of lists) {
       const seq = this._routeSeq(l);
-      html += `<div class="card" data-route="${l.id}"><h2>${t.route} · ${esc(l.name)}</h2><div class="hint">${esc(t.route_hint)}</div>`;
+      html += `<div class="card" data-route="${esc(l.id)}"><h2>${t.route} · ${esc(l.name)}</h2><div class="hint">${esc(t.route_hint)}</div>`;
       seq.forEach((c, i) => {
-        html += `<div class="line" data-route-cat="${c.id}"><span class="dot" style="background:${esc(c.color)}"></span><span style="flex:1">${esc(c.name)}</span>
+        html += `<div class="line" data-route-cat="${esc(c.id)}"><span class="dot" style="background:${esc(c.color)}"></span><span style="flex:1">${esc(c.name)}</span>
           <button class="icon" data-route-up ${i === 0 ? "disabled" : ""} title="${t.up}">▲</button>
           <button class="icon" data-route-down ${i === seq.length - 1 ? "disabled" : ""} title="${t.down}">▼</button></div>`;
       });

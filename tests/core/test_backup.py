@@ -24,6 +24,38 @@ class BackupTest(unittest.TestCase):
         other.import_backup(raw)
         self.assertEqual(other.data.to_dict(), m.data.to_dict())
 
+    def test_import_rejects_markup_ids_and_colors(self):
+        m = fresh()
+        lid = next(iter(m.data.lists))
+        api.apply_ops(m, [{"op": "add", "list_id": lid, "text": "Milch"}])
+        good = json.loads(json.dumps(m.export_backup()))
+
+        def tampered(edit):
+            raw = copy.deepcopy(good)
+            edit(raw)
+            with self.assertRaises(ClickListError):
+                fresh().import_backup(raw)
+
+        def item_id(raw):
+            raw["items"][0]["id"] = '"><img src=x onerror=alert(1)>'
+
+        def cat_color(raw):
+            raw["categories"][0]["color"] = "red;background:url(x)"
+
+        def list_color(raw):
+            raw["lists"][0]["color"] = '"><svg onload=1>'
+
+        def cat_id(raw):
+            old = raw["categories"][0]["id"]
+            for section in ("products", "items"):
+                for e in raw[section]:
+                    if e["category_id"] == old:
+                        e["category_id"] = "x<y"
+            raw["categories"][0]["id"] = "x<y"
+
+        for edit in (item_id, cat_color, list_color, cat_id):
+            tampered(edit)
+
     def test_import_replaces_existing_state(self):
         src = fresh()
         src.create_list("packing", "Urlaub")

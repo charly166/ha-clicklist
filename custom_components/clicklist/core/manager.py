@@ -10,7 +10,7 @@ from datetime import datetime
 
 from . import backup, learning, ops
 from .defaults import ensure_defaults, restore_defaults
-from .models import Category, ClickList, ClickListError, Data, Item
+from .models import Category, ClickList, ClickListError, Data, Item, check_color
 from .ops import AddResult
 from .sorting import group_items
 
@@ -92,6 +92,8 @@ class Manager:
         lst = self.get_list(list_id)
         if "persons" in changes:
             ops.set_persons(self.data, list_id, changes["persons"], self._clock())
+        if changes.get("color"):
+            check_color(changes["color"])
         for key in ("color", "icon", "category_order", "hidden_categories", "cleanup_days"):
             if key in changes:
                 setattr(lst, key, changes[key])

@@ -78,8 +78,8 @@ class AddAndLearnTest(unittest.TestCase):
         self.assertEqual((r.qty, r.unit_id), (500, "g"))
 
     def test_resending_same_client_id_is_idempotent(self):
-        first = self.add("2 Bananen", item_id="c1")
-        again = self.add("2 Bananen", item_id="c1")
+        first = self.add("2 Bananen", item_id="c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1")
+        again = self.add("2 Bananen", item_id="c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1")
         self.assertEqual(first.item.id, again.item.id)
         self.assertEqual((len(self.data.items), again.item.qty, again.merged), (1, 2, False))
 

@@ -4,7 +4,7 @@ import unittest
 from tests.core._helpers import *  # noqa: F401,F403
 from core import api
 from core.manager import Manager
-from core.models import Data
+from core.models import ClickListError, Data
 
 
 class ApiTest(unittest.TestCase):
@@ -37,8 +37,26 @@ class ApiTest(unittest.TestCase):
         self.assertEqual([x["ok"] for x in r], [False, False, False, True])
 
     def test_offline_client_id_is_kept(self):
-        r = api.apply_ops(self.m, [{"op": "add", "list_id": self.lid, "text": "Milch", "id": "client-1"}])
-        self.assertEqual(r[0]["item_id"], "client-1")
+        r = api.apply_ops(self.m, [{"op": "add", "list_id": self.lid, "text": "Milch", "id": "ab" * 16}])
+        self.assertEqual(r[0]["item_id"], "ab" * 16)
+
+    def test_client_id_must_be_hex(self):
+        for bad in ('"><img src=x onerror=alert(1)>', "client-1", "AB" * 16, "ab" * 15, 123):
+            r = api.apply_ops(self.m, [{"op": "add", "list_id": self.lid, "text": "Milch", "id": bad}])
+            self.assertFalse(r[0]["ok"], bad)
+        self.assertEqual(len(self.m.data.items), 0)
+
+    def test_colors_must_be_hex(self):
+        cid = next(iter(self.m.data.categories))
+        for bad in ('red;background:url(x)', '"><svg onload=1>', "#12345", "#GGGGGG"):
+            with self.assertRaises(ClickListError):
+                self.m.update_category(cid, color=bad)
+            with self.assertRaises(ClickListError):
+                self.m.add_category("shopping", "X", bad)
+            with self.assertRaises(ClickListError):
+                self.m.update_list(self.lid, color=bad)
+        self.m.update_category(cid, color="#12aBcD")
+        self.assertEqual(self.m.data.categories[cid].color, "#12aBcD")
 
     def test_snapshot_is_json_and_structured(self):
         api.apply_ops(self.m, [{"op": "add", "list_id": self.lid, "text": t} for t in ("Milch", "Banane")])

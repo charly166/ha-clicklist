@@ -163,7 +163,7 @@ class ClickListCard extends HTMLElement {
     };
     const row = (it, done) => {
       const q = (it.qty === 1 && it.unit_id === "pcs") || !shopping ? "" : `<span class="qty">${fmt(it.qty)} ${esc(t.units[it.unit_id] || it.unit_id)}</span>`;
-      return `<div class="row ${done ? "done" : ""}" style="--c:${cats[it.category_id]?.color || "#9E9E9E"}" data-id="${it.id}" data-done="${done ? 1 : 0}">
+      return `<div class="row ${done ? "done" : ""}" style="--c:${esc(cats[it.category_id]?.color || "#9E9E9E")}" data-id="${esc(it.id)}" data-done="${done ? 1 : 0}">
         <button class="chk">${done ? "✓" : ""}</button><div class="name">${it.priority === "high" ? `<span class="prio-high">!</span>` : it.priority === "low" ? `<span class="prio-low">↓</span>` : ""}${esc(it.name)}</div>${dueB(it)}${q}</div>`;
     };
     let html = "";
@@ -173,7 +173,7 @@ class ClickListCard extends HTMLElement {
       html += `<div class="progress"><div style="width:${pct}%"></div></div><div class="pcount">${list.view.done.length} / ${total} ${esc(isTodo ? t.done_n : t.packed)}</div>`;
     }
     for (const g of list.view.groups) {
-      html += `<div class="ghead" style="--c:${cats[g.category_id]?.color || "#9E9E9E"}">${esc(cats[g.category_id]?.name || "")}</div>`;
+      html += `<div class="ghead" style="--c:${esc(cats[g.category_id]?.color || "#9E9E9E")}">${esc(cats[g.category_id]?.name || "")}</div>`;
       html += g.item_ids.map((id) => items[id]).filter(Boolean).map((it) => row(it, false)).join("");
     }
     if (!list.view.groups.length) html += `<div class="msg">${t.empty}</div>`;
