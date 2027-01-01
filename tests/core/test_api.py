@@ -69,3 +69,35 @@ class ApiTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ListColorAndSettingsTest(unittest.TestCase):
+    def setUp(self):
+        self.m = Manager(Data(), lambda: None, lambda *_: None, "de", lambda: T0)
+        self.m.ensure_initial()
+
+    def test_new_lists_get_distinct_colors(self):
+        for n in ("A", "B", "C"):
+            api.manage(self.m, "list_create", {"type": "packing", "name": n})
+        colors = [l.color for l in self.m.data.lists.values()]
+        self.assertTrue(all(colors))
+        self.assertEqual(len(colors), len(set(colors)))
+
+    def test_old_lists_without_color_get_one_on_start(self):
+        lst = next(iter(self.m.data.lists.values()))
+        lst.color = None
+        api.manage(self.m, "list_create", {"type": "todo", "name": "X"})
+        self.m.ensure_initial()
+        self.assertTrue(lst.color)
+        self.assertEqual(len({l.color for l in self.m.data.lists.values()}), 2)
+
+    def test_person_settings_roundtrip_and_backup(self):
+        api.manage(self.m, "settings_update", {"person_ids": ["person.anna", "person.anna", "light.x", "person.ben"]})
+        self.assertEqual(api.snapshot(self.m)["settings"]["person_ids"], ["person.anna", "person.ben"])
+        lid = next(iter(self.m.data.lists))
+        api.manage(self.m, "list_update", {"list_id": lid, "persons": ["person.anna"]})
+        backup = json.loads(json.dumps(self.m.export_backup()))
+        self.m.update_settings(person_ids=[])
+        self.m.import_backup(backup)
+        self.assertEqual(self.m.data.settings["person_ids"], ["person.anna", "person.ben"])
+        self.assertEqual(self.m.data.lists[lid].persons, ["person.anna"])

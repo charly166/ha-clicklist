@@ -104,7 +104,7 @@ class ClickListCard extends HTMLElement {
     const t = this.t, root = this.shadowRoot;
     if (!root.querySelector("ha-card")) {
       root.innerHTML = `<style>${STYLE}</style><ha-card><div class="head" id="head" hidden></div>
-        <div class="add"><input id="in" type="text" autocomplete="off" enterkeyhint="done"><select id="person" hidden></select><input type="date" id="due" hidden><select id="prio" hidden></select><span id="slot"></span><button id="btn">+</button></div><div id="body"></div></ha-card>`;
+        <div class="add"><input id="in" type="text" autocomplete="off" enterkeyhint="done"><input type="date" id="due" hidden><select id="prio" hidden></select><span id="slot"></span><button id="btn">+</button></div><div id="body"></div></ha-card>`;
       const input = root.querySelector("#in");
       this._stepper = createStepper(document, { onSubmit: () => submit() });
       root.querySelector("#slot").replaceWith(this._stepper.el);
@@ -116,8 +116,7 @@ class ClickListCard extends HTMLElement {
         const op = { op: "add", list_id: list.id, text };
         const st = this._stepper.get();
         if (list.type === "shopping" && (st.touched || this._known)) { op.hint_qty = st.qty; op.hint_unit = st.unit; }
-        const person = root.querySelector("#person"), due = root.querySelector("#due"), prio = root.querySelector("#prio");
-        if (list.type !== "shopping" && !person.hidden && person.value) op.person = person.value;
+        const due = root.querySelector("#due"), prio = root.querySelector("#prio");
         if (list.type === "todo") {
           if (due.value) op.due = due.value;
           if (prio.value !== "normal") op.priority = prio.value;
@@ -142,12 +141,11 @@ class ClickListCard extends HTMLElement {
     head.hidden = !(this._config.title || list);
     head.textContent = this._config.title || list?.name || "";
     if (!list) { body.innerHTML = `<div class="msg">${t.missing} ${esc(this._config.list)}</div>`; return; }
-    const shopping = list.type === "shopping", isTodo = list.type === "todo", persons = list.persons || [];
+    const shopping = list.type === "shopping", isTodo = list.type === "todo";
     root.querySelector("#in").placeholder = shopping ? t.add_ph : isTodo ? t.add_ph_todo : t.add_ph_other;
     this._stepper.el.hidden = !shopping;
-    const sel = root.querySelector("#person"), keep = sel.value;
-    sel.hidden = shopping || !persons.length;
-    sel.innerHTML = `<option value="">${esc(t.no_person)}</option>` + persons.map((p) => `<option ${p === keep ? "selected" : ""}>${esc(p)}</option>`).join("");
+    const lists = this._snap.lists, li = lists.findIndex((l) => l.id === list.id);
+    this.style.setProperty("--primary-color", list.color || ["#039BE5", "#43A047", "#F57C00", "#8E24AA", "#E53935", "#00897B", "#5E35B1", "#D81B60", "#6D4C41", "#546E7A"][li % 10]);
     root.querySelector("#due").hidden = !isTodo;
     const prio = root.querySelector("#prio");
     prio.hidden = !isTodo;
@@ -166,7 +164,7 @@ class ClickListCard extends HTMLElement {
     const row = (it, done) => {
       const q = (it.qty === 1 && it.unit_id === "pcs") || !shopping ? "" : `<span class="qty">${fmt(it.qty)} ${esc(t.units[it.unit_id] || it.unit_id)}</span>`;
       return `<div class="row ${done ? "done" : ""}" style="--c:${cats[it.category_id]?.color || "#9E9E9E"}" data-id="${it.id}" data-done="${done ? 1 : 0}">
-        <button class="chk">${done ? "✓" : ""}</button><div class="name">${it.priority === "high" ? `<span class="prio-high">!</span>` : it.priority === "low" ? `<span class="prio-low">↓</span>` : ""}${esc(it.name)}</div>${dueB(it)}${it.person ? `<span class="who">${esc(it.person)}</span>` : ""}${q}</div>`;
+        <button class="chk">${done ? "✓" : ""}</button><div class="name">${it.priority === "high" ? `<span class="prio-high">!</span>` : it.priority === "low" ? `<span class="prio-low">↓</span>` : ""}${esc(it.name)}</div>${dueB(it)}${q}</div>`;
     };
     let html = "";
     if (!shopping) {

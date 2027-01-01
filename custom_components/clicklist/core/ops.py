@@ -8,7 +8,7 @@ from datetime import date, datetime, timedelta
 from . import learning
 from .defaults import ensure_defaults
 from .models import (
-    PRIORITIES, TYPES, Category, ClickList, ClickListError, Data, Item, Template, new_id,
+    LIST_COLORS, PRIORITIES, TYPES, Category, ClickList, ClickListError, Data, Item, Template, new_id,
 )
 from .parser import ParsedEntry, parse_for_type
 
@@ -24,9 +24,21 @@ def create_list(data: Data, type_: str, name: str, now: datetime, *, lang: str =
     ensure_defaults(data, type_, lang)
     if type_ != "shopping":
         extra.setdefault("cleanup_days", 0)  # Packlisten werden zurückgesetzt, nicht aufgeräumt
+    if not extra.get("color"):  # jede neue Liste bekommt die nächste Farbe der Palette
+        used = {x.color for x in data.lists.values()}
+        extra["color"] = next((c for c in LIST_COLORS if c not in used), LIST_COLORS[len(data.lists) % len(LIST_COLORS)])
     lst = ClickList(id=new_id(), type=type_, name=name, created_at=learning.iso(now), **extra)
     data.lists[lst.id] = lst
     return lst
+
+
+def assign_list_colors(data: Data) -> None:
+    """Listen ohne Farbe (ältere Daten) bekommen nacheinander eine freie Palettenfarbe."""
+    used = {x.color for x in data.lists.values() if x.color}
+    for lst in sorted(data.lists.values(), key=lambda x: (x.created_at, x.name.casefold())):
+        if not lst.color:
+            lst.color = next((c for c in LIST_COLORS if c not in used), LIST_COLORS[len(used) % len(LIST_COLORS)])
+            used.add(lst.color)
 
 
 def delete_list(data: Data, list_id: str) -> None:

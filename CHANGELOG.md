@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.0
+- Die drei Rubriken (Einkaufsliste, Packliste, ToDo-Liste) stehen mit Symbol in der Kopfzeile
+- Jede Liste hat eine Farbe (Palette automatisch, in den Einstellungen änderbar); Hinzufügen-Button, Tabs und Kopfzeile nehmen sie als Akzent an (Panel und Card)
+- Einstellungen getrennt je Rubrik (Listen, Vorlagen, Kategorien, Laufweg) plus „Allgemein“ (Personen, Sicherung)
+- Listen lassen sich Home-Assistant-Personen zuordnen (anwählbare Foto-Icons wie bei SeriesDB); Auswahl der erscheinenden Personen unter „Allgemein“; Filter „Listen einer Person“
+- Die Personenzuordnung hängt jetzt an der Liste, nicht mehr an einzelnen Einträgen (Feld im Eintrag und in der Card entfernt)
+
 ## 0.7.1
 - Lovelace-Card für alle Bereiche: Personen, Fälligkeit und Priorität (To-do), Fortschritt, Zurücksetzen (Packliste), Erledigte löschen (To-do)
 

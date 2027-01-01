@@ -43,6 +43,7 @@ class Manager:
                 self.data, "shopping", DEFAULT_LIST_NAME.get(self.lang, DEFAULT_LIST_NAME["en"]),
                 self._clock(), lang=self.lang,
             )
+        ops.assign_list_colors(self.data)
         self._save()
 
     def _changed(self, list_id: str | None = None, *, lists: bool = False) -> None:
@@ -96,6 +97,11 @@ class Manager:
                 setattr(lst, key, changes[key])
         self._changed(list_id)
         return lst
+
+    def update_settings(self, **changes) -> dict:
+        self.data.settings.update(changes)
+        self._changed(None, lists=True)
+        return self.data.settings
 
     def delete_list(self, list_id: str) -> None:
         ops.delete_list(self.data, list_id)
@@ -201,5 +207,6 @@ class Manager:
         self.data.items = new.items
         self.data.deleted_defaults = new.deleted_defaults
         self.data.templates = new.templates
+        self.data.settings = new.settings
         self.ensure_initial()
         self._changed(None, lists=True)

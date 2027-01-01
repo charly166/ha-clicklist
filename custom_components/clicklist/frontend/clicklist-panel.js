@@ -5,7 +5,10 @@ import { dueInfo } from "./lib/due.js";
 
 const I18N = {
   de: {
-    title: "ClickList", add_ph: "Artikel hinzufügen … z. B. 3 Bananen, 500 g Hack", add: "Hinzufügen",
+    title: "ClickList", general: "Allgemein", color: "Farbe", assigned: "Zugeordnet an", people_title: "Personen",
+    people_hint: "Wähle die Home-Assistant-Personen, die in ClickList erscheinen. Listen lassen sich ihnen dann zuordnen.", no_people: "Keine Personen in Home Assistant gefunden.",
+    rub: { shopping: "Einkaufsliste", packing: "Packliste", todo: "ToDo-Liste" }, people_filter: "Listen einer Person anzeigen",
+    add_ph: "Artikel hinzufügen … z. B. 3 Bananen, 500 g Hack", add: "Hinzufügen",
     frequent: "Häufig", done: "Erledigt", clear_done: "Erledigte löschen", empty: "Die Liste ist leer.",
     settings: "Einstellungen", back: "Zurück", new_list: "Neue Liste", list_name: "Name der Liste",
     lists: "Listen", categories: "Kategorien", add_category: "Kategorie hinzufügen", cat_name: "Name",
@@ -30,7 +33,10 @@ const I18N = {
     prios: { high: "Hoch", normal: "Normal", low: "Niedrig" }, overdue: "überfällig", today: "heute", tomorrow: "morgen",
   },
   en: {
-    title: "ClickList", add_ph: "Add item … e.g. 3 bananas, 500 g mince", add: "Add",
+    title: "ClickList", general: "General", color: "Colour", assigned: "Assigned to", people_title: "People",
+    people_hint: "Choose the Home Assistant people that appear in ClickList. Lists can then be assigned to them.", no_people: "No people found in Home Assistant.",
+    rub: { shopping: "Shopping list", packing: "Packing list", todo: "To-do list" }, people_filter: "Show lists of a person",
+    add_ph: "Add item … e.g. 3 bananas, 500 g mince", add: "Add",
     frequent: "Frequent", done: "Done", clear_done: "Clear done", empty: "The list is empty.",
     settings: "Settings", back: "Back", new_list: "New list", list_name: "List name",
     lists: "Lists", categories: "Categories", add_category: "Add category", cat_name: "Name",
@@ -57,6 +63,9 @@ const I18N = {
 };
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const TYPES = ["shopping", "packing", "todo"];
+const TYPE_ICON = { shopping: "mdi:cart", packing: "mdi:bag-suitcase", todo: "mdi:checkbox-marked-circle-outline" };
+const PALETTE = ["#039BE5", "#43A047", "#F57C00", "#8E24AA", "#E53935", "#00897B", "#5E35B1", "#D81B60", "#6D4C41", "#546E7A"];
 const fmtQty = (q) => String(Math.round(q * 1000) / 1000).replace(".", ",");
 
 const STYLE = `
@@ -123,11 +132,23 @@ header button:hover { background:rgba(255,255,255,.15); }
 .row.pending .name::after { content:" ⏳"; font-size:12px; }
 header button.on { background:rgba(255,255,255,.25); }
 .hint { font-size:12px; opacity:.65; margin-bottom:6px; }
-.types { display:flex; gap:0; margin:10px 0 0; border-radius:10px; overflow:hidden; border:1px solid var(--divider-color); }
-.type { flex:1; border:none; background:var(--card-background-color); color:var(--primary-text-color); padding:9px 6px; font-size:14px; cursor:pointer; }
-.type + .type { border-left:1px solid var(--divider-color); }
-.type.active { background:var(--primary-color); color:var(--text-primary-color,#fff); }
-.pfilter { display:flex; gap:6px; flex-wrap:wrap; margin:6px 0 2px; }
+header { border-bottom:3px solid var(--primary-color); }
+.types { display:flex; flex:1; gap:4px; justify-content:center; min-width:0; }
+.type { display:flex; align-items:center; gap:6px; border:none; background:transparent; color:inherit; padding:6px 12px; border-radius:18px; font-size:14px; cursor:pointer; white-space:nowrap; }
+.type ha-icon { --mdc-icon-size:22px; }
+.type.active, .type.active:hover { background:var(--primary-color); color:var(--text-primary-color,#fff); }
+@media (max-width:760px) { header h1 { display:none; } }
+@media (max-width:560px) { .type span { display:none; } .type.active span { display:inline; } }
+.tab { border-left-width:5px; border-left-color:var(--lc, var(--divider-color)); display:flex; align-items:center; gap:6px; }
+.tab.active { background:var(--lc, var(--primary-color)); border-color:var(--lc, var(--primary-color)); color:#fff; }
+.av { width:28px; height:28px; border-radius:50%; border:2px solid var(--divider-color); background:var(--secondary-background-color); color:var(--primary-text-color); font-size:12px; font-weight:700; display:flex; align-items:center; justify-content:center; overflow:hidden; padding:0; cursor:pointer; flex:none; filter:grayscale(1); opacity:.7; }
+.av img { width:100%; height:100%; object-fit:cover; display:block; }
+.av.on { filter:none; opacity:1; border-color:var(--primary-color); }
+.av.mini { width:18px; height:18px; font-size:9px; border-width:1px; border-color:#fff; filter:none; opacity:1; cursor:inherit; margin-left:-4px; }
+.avs { display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
+.avs.lg .av { width:38px; height:38px; font-size:15px; }
+.pfilter .av { width:34px; height:34px; font-size:14px; }
+.pfilter { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:8px 0 2px; }
 .pf { border:1px solid var(--divider-color); background:var(--card-background-color); color:var(--primary-text-color); border-radius:14px; padding:3px 12px; font-size:13px; cursor:pointer; }
 .pf.active { background:var(--secondary-text-color); color:var(--card-background-color); }
 #person { font-size:15px; padding:11px 8px; border-radius:10px; border:1px solid var(--divider-color); background:var(--card-background-color); color:var(--primary-text-color); max-width:140px; }
@@ -150,7 +171,8 @@ class ClickListPanel extends HTMLElement {
     this._doneOpen = false;
     this._listId = localStorage.getItem("clicklist.list");
     this._type = localStorage.getItem("clicklist.type") || "shopping";
-    this._pf = null;
+    this._pp = [];  // Personenfilter für die Listen
+    this._sset = "shopping";
     this._unsub = null;
     this._offline = false;
     this._suggTimer = null;
@@ -204,13 +226,12 @@ class ClickListPanel extends HTMLElement {
       <header></header>
       <div id="status"></div>
       <div class="wrap">
-        <div class="types" id="types"></div>
+        <div class="pfilter" id="pfilter" hidden></div>
         <div class="tabs" id="tabs"></div>
         <div id="addzone">
-          <div class="addbar"><input id="add" type="text" autocomplete="off" enterkeyhint="done"><select id="person" hidden></select><input type="date" id="due" hidden title="due"><select id="prio" hidden title="prio"></select><span id="stepper-slot"></span><button class="btn" id="addbtn"></button><div class="sugg" id="sugg" hidden></div></div>
+          <div class="addbar"><input id="add" type="text" autocomplete="off" enterkeyhint="done"><input type="date" id="due" hidden title="due"><select id="prio" hidden title="prio"></select><span id="stepper-slot"></span><button class="btn" id="addbtn"></button><div class="sugg" id="sugg" hidden></div></div>
           <div class="chips" id="chips"></div>
         </div>
-        <div class="pfilter" id="pfilter" hidden></div>
         <div id="content"></div>
       </div>
       <div id="modal"></div>`;
@@ -234,19 +255,24 @@ class ClickListPanel extends HTMLElement {
       const el = e.target.closest("[data-name]");
       if (el) this._apply([{ op: "add", list_id: this._list()?.id, text: el.dataset.name }]);
     });
-    $("#types").addEventListener("click", (e) => {
+    this.shadowRoot.querySelector("header").addEventListener("click", (e) => {
       const el = e.target.closest("[data-type]");
-      if (!el || el.dataset.type === this._type) return;
+      if (!el) return;
+      if (this._view === "settings") { this._sset = el.dataset.type; this._renderHeader(); this._render(); return; }
+      if (el.dataset.type === this._type) return;
       this._type = el.dataset.type; localStorage.setItem("clicklist.type", this._type);
-      this._listId = null; this._pf = null; this._render();
+      this._listId = null; this._render();
     });
     $("#pfilter").addEventListener("click", (e) => {
-      const el = e.target.closest("[data-pf]");
-      if (el) { this._pf = el.dataset.pf || null; this._render(); }
+      const el = e.target.closest("[data-pp]");
+      if (!el) return;
+      const id = el.dataset.pp;
+      this._pp = this._pp.includes(id) ? this._pp.filter((x) => x !== id) : [...this._pp, id];
+      this._render();
     });
     $("#tabs").addEventListener("click", (e) => {
       const el = e.target.closest("[data-list]");
-      if (el) { this._listId = el.dataset.list; this._pf = null; localStorage.setItem("clicklist.list", this._listId); this._render(); }
+      if (el) { this._listId = el.dataset.list; localStorage.setItem("clicklist.list", this._listId); this._render(); }
     });
     $("#content").addEventListener("click", (e) => this._onContentClick(e));
     this._renderHeader();
@@ -254,9 +280,37 @@ class ClickListPanel extends HTMLElement {
 
   // ---------- Helpers ----------
   _data() { return this._eff || this._snap; }
+  _visibleLists() {
+    const all = this._data()?.lists || [];
+    return all.filter((l) => l.type === this._type && (!this._pp.length || (l.persons || []).some((p) => this._pp.includes(p))));
+  }
   _list() {
-    const lists = (this._data()?.lists || []).filter((l) => l.type === this._type);
+    const lists = this._visibleLists();
     return lists.find((l) => l.id === this._listId) || lists[0];
+  }
+  _color(list) {
+    if (!list) return PALETTE[0];
+    if (list.color) return list.color;
+    const i = (this._data()?.lists || []).findIndex((l) => l.id === list.id);
+    return PALETTE[Math.max(i, 0) % PALETTE.length];
+  }
+  // Home-Assistant-Personen (person.*) mit Name und Foto
+  _person(id) {
+    const st = this._hass?.states?.[id];
+    if (!st) return null;
+    return { id, name: st.attributes.friendly_name || id, picture: st.attributes.entity_picture || null };
+  }
+  _allPeople() {
+    return Object.keys(this._hass?.states || {}).filter((k) => k.startsWith("person.")).map((k) => this._person(k)).sort((a, b) => a.name.localeCompare(b.name));
+  }
+  _people() {
+    const ids = this._data()?.settings?.person_ids || [];
+    return ids.map((id) => this._person(id)).filter(Boolean);
+  }
+  _avatar(p, { on = false, attr = "", cls = "" } = {}) {
+    const inner = p.picture ? `<img src="${esc(p.picture)}" alt="">` : esc((p.name || "?").trim().charAt(0).toUpperCase());
+    const tag = cls.includes("mini") ? "span" : "button";  // im Tab-Button darf kein weiterer Button stehen
+    return `<${tag} class="av ${on ? "on" : ""} ${cls}" ${attr} title="${esc(p.name)}">${inner}</${tag}>`;
   }
   _cats() { return Object.fromEntries((this._data()?.categories || []).map((c) => [c.id, c])); }
   _items() { return Object.fromEntries((this._data()?.items || []).map((i) => [i.id, i])); }
@@ -352,15 +406,20 @@ class ClickListPanel extends HTMLElement {
   _renderHeader() {
     const h = this.shadowRoot.querySelector("header");
     const t = this.t;
+    const settings = this._view === "settings";
+    const cur = settings ? this._sset : this._type;
+    const btn = (ty, icon, label) => `<button class="type ${ty === cur ? "active" : ""}" data-type="${ty}" title="${esc(label)}"><ha-icon icon="${icon}"></ha-icon><span>${esc(label)}</span></button>`;
+    const types = TYPES.map((ty) => btn(ty, TYPE_ICON[ty], t.rub[ty])).join("") + (settings ? btn("general", "mdi:cog-outline", t.general) : "");
     h.innerHTML = `${this._narrow ? `<button id="menu" title="${t.menu}">☰</button>` : ""}
-      <h1>${this._view === "settings" ? esc(t.settings) : esc(t.title)}</h1>
-      ${this._view === "settings" ? "" : `<button id="shopbtn" class="${this._shop ? "on" : ""}" title="${esc(t.shop)}">🛒</button>`}
-      <button id="toggle" title="${this._view === "settings" ? t.back : t.settings}">${this._view === "settings" ? "✕" : "⚙"}</button>`;
+      <h1>${esc(t.title)}</h1><div class="types">${types}</div>
+      ${settings ? "" : `<button id="shopbtn" class="${this._shop ? "on" : ""}" title="${esc(t.shop)}">🛒</button>`}
+      <button id="toggle" title="${settings ? t.back : t.settings}">${settings ? "✕" : "⚙"}</button>`;
     h.querySelector("#menu")?.addEventListener("click", () =>
       this.dispatchEvent(new CustomEvent("hass-toggle-menu", { bubbles: true, composed: true })));
     h.querySelector("#shopbtn")?.addEventListener("click", () => this._setShop(!this._shop));
     h.querySelector("#toggle").addEventListener("click", () => {
-      this._view = this._view === "settings" ? "list" : "settings";
+      this._view = settings ? "list" : "settings";
+      if (!settings) this._sset = this._type;
       this._renderHeader(); this._render();
     });
   }
@@ -381,13 +440,14 @@ class ClickListPanel extends HTMLElement {
     const settings = this._view === "settings";
     $("#addzone").hidden = settings || this._shop;
     $("#tabs").hidden = settings;
-    $("#types").hidden = settings;
-    const types = ["shopping", "packing", "todo"];
-    $("#types").innerHTML = types.map((ty) => `<button class="type ${ty === this._type ? "active" : ""}" data-type="${ty}">${esc(this._typeLabel(ty))}</button>`).join("");
-    if (settings) { $("#content").innerHTML = this._settingsHtml(); this._bindSettings(); return; }
+    if (settings) $("#pfilter").hidden = true;
+    this._renderHeader();
+    if (settings) {
+      this.style.setProperty("--primary-color", this._color(this._eff.lists.find((l) => l.type === this._sset))); $("#content").innerHTML = this._settingsHtml(); this._bindSettings(); return; }
 
-    const lists = this._eff.lists.filter((l) => l.type === this._type);
+    const lists = this._visibleLists();
     let list = this._list();
+    this.style.setProperty("--primary-color", this._color(list || this._eff.lists.find((l) => l.type === this._type)));
     const shopping = !list || list.type === "shopping";
     const isTodo = list?.type === "todo";
     $("#add").placeholder = shopping ? t.add_ph : isTodo ? t.add_ph_todo : t.add_ph_other;
@@ -398,18 +458,14 @@ class ClickListPanel extends HTMLElement {
       $("#prio").innerHTML = ["normal", "high", "low"].map((k) => `<option value="${k}">${esc(t.prios[k])}</option>`).join("");
     }
     this._stepper.el.hidden = !shopping;
-    const persons = list?.persons || [];
-    if (this._pf && !persons.includes(this._pf)) this._pf = null;
-    const sel = $("#person");
-    sel.hidden = shopping || !persons.length;
-    const keep = sel.value;
-    sel.innerHTML = `<option value="">${esc(t.no_person)}</option>` + persons.map((p) => `<option ${p === keep ? "selected" : ""}>${esc(p)}</option>`).join("");
+    const people = this._people();
     const pf = $("#pfilter");
-    pf.hidden = shopping || persons.length < 1;
-    pf.innerHTML = [["", t.all], ...persons.map((p) => [p, p])].map(([v, l]) => `<button class="pf ${(this._pf || "") === v ? "active" : ""}" data-pf="${esc(v)}">${esc(l)}</button>`).join("");
+    pf.hidden = people.length < 2;
+    pf.title = t.people_filter;
+    pf.innerHTML = people.map((p) => this._avatar(p, { on: this._pp.includes(p.id), attr: `data-pp="${esc(p.id)}"` })).join("");
     $("#tabs").innerHTML = lists.map((l) =>
-      `<button class="tab ${list && l.id === list.id ? "active" : ""}" data-list="${l.id}">${esc(l.name)}</button>`).join("");
-    if (!list) { $("#content").innerHTML = `<div class="empty">${t.empty}</div>`; return; }
+      `<button class="tab ${list && l.id === list.id ? "active" : ""}" style="--lc:${esc(this._color(l))}" data-list="${l.id}">${esc(l.name)}${(l.persons || []).map((id) => this._person(id)).filter(Boolean).map((p) => this._avatar(p, { cls: "mini" })).join("")}</button>`).join("");
+    if (!list) { $("#content").innerHTML = `<div class="empty">${t.empty}</div>`; $("#chips").innerHTML = ""; return; }
     this._listId = list.id;
     const cats = this._cats(), items = this._items();
 
@@ -422,18 +478,11 @@ class ClickListPanel extends HTMLElement {
       const q = (it.qty === 1 && it.unit_id === "pcs") || !shopping ? "" : `<span class="qty">${fmtQty(it.qty)} ${esc(this._unitLabel(it.unit_id))}</span>`;
       const dueB = it.due ? this._dueBadge(it) : "";
       const prioB = it.priority === "high" ? `<span class="prio-high" title="${esc(t.prios.high)}">!</span>` : it.priority === "low" ? `<span class="prio-low" title="${esc(t.prios.low)}">↓</span>` : "";
-      const who = it.person && !this._pf ? `<span class="who">${esc(it.person)}</span>` : "";
       return `<div class="row ${done ? "done" : ""} ${it.pending ? "pending" : ""}" style="--c:${c}" data-item="${it.id}">
         <button class="chk" data-check="${it.id}" aria-label="check">${done ? "✓" : ""}</button>
-        <div class="name">${prioB}${esc(it.name)}${it.note ? `<span class="note">${esc(it.note)}</span>` : ""}</div>${dueB}${who}${q}</div>`;
+        <div class="name">${prioB}${esc(it.name)}${it.note ? `<span class="note">${esc(it.note)}</span>` : ""}</div>${dueB}${q}</div>`;
     };
-    // Personenfilter (nur Packlisten): nur deren Einträge zeigen
-    const mine = (id) => !this._pf || items[id]?.person === this._pf;
-    const view = {
-      groups: list.view.groups.map((g) => ({ ...g, item_ids: g.item_ids.filter(mine) })).filter((g) => g.item_ids.length),
-      done: list.view.done.filter(mine),
-    };
-    list = { ...list, view };
+    const view = list.view;
     let html = "";
     if (this._shop || !shopping) {
       const total = view.done.length + view.groups.reduce((n, g) => n + g.item_ids.length, 0);
@@ -505,8 +554,6 @@ class ClickListPanel extends HTMLElement {
     const op = { op: "add", list_id: list.id, text };
     const st = this._stepper.get();
     if (list.type === "shopping" && (st.touched || this._known)) { op.hint_qty = st.qty; op.hint_unit = st.unit; }
-    const person = this.shadowRoot.querySelector("#person");
-    if (list.type !== "shopping" && !person.hidden && person.value) op.person = person.value;
     if (list.type === "todo") {
       const due = this.shadowRoot.querySelector("#due"), prio = this.shadowRoot.querySelector("#prio");
       if (due.value) op.due = due.value;
@@ -564,7 +611,6 @@ class ClickListPanel extends HTMLElement {
     const units = this._data().units;
     const step = (units.find((u) => u.id === it.unit_id)?.step) || 1;
     const shopping = list.type === "shopping";
-    const persons = list.persons || [];
     const modal = this.shadowRoot.querySelector("#modal");
     modal.innerHTML = `<div class="overlay"><div class="modal">
       <h2>${esc(t.edit)}</h2>
@@ -573,7 +619,6 @@ class ClickListPanel extends HTMLElement {
       <label>${t.unit}</label><select id="e-unit">${units.map((u) => `<option value="${u.id}" ${u.id === it.unit_id ? "selected" : ""}>${esc(this._unitLabel(u.id))}</option>`).join("")}</select>` : ""}
       ${list.type === "todo" ? `<label>${t.due}</label><input type="date" id="e-due" value="${esc((it.due || "").slice(0, 10))}">
       <label>${t.prio}</label><select id="e-prio">${["high", "normal", "low"].map((k) => `<option value="${k}" ${k === (it.priority || "normal") ? "selected" : ""}>${esc(t.prios[k])}</option>`).join("")}</select>` : ""}
-      ${persons.length ? `<label>${t.person}</label><select id="e-person"><option value="">${esc(t.no_person)}</option>${persons.map((p) => `<option ${p === it.person ? "selected" : ""}>${esc(p)}</option>`).join("")}</select>` : ""}
       <label>${t.category}</label><select id="e-cat">${cats.map((c) => `<option value="${c.id}" ${c.id === it.category_id ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select>
       <label>${t.note}</label><input type="text" id="e-note" value="${esc(it.note || "")}">
       <label class="check"><input type="checkbox" id="e-learn" checked>${t.learn}</label>
@@ -594,7 +639,6 @@ class ClickListPanel extends HTMLElement {
       }
       if (q("#e-due") && q("#e-due").value !== (it.due || "").slice(0, 10)) op.due = q("#e-due").value;
       if (q("#e-prio") && q("#e-prio").value !== (it.priority || "normal")) op.priority = q("#e-prio").value;
-      if (q("#e-person") && q("#e-person").value !== (it.person || "")) op.person = q("#e-person").value;
       if (q("#e-cat").value !== it.category_id) op.category_id = q("#e-cat").value;
       if (q("#e-name").value.trim() && q("#e-name").value.trim() !== it.name) op.name = q("#e-name").value.trim();
       close(); await this._apply([op]);
@@ -607,44 +651,53 @@ class ClickListPanel extends HTMLElement {
   _settingsHtml() {
     const t = this.t, admin = this._isAdmin();
     if (!admin) return `<div class="card">${esc(t.admin_only)}</div>`;
-    const lists = this._snap.lists;
-    const types = [...new Set(this._snap.categories.map((c) => c.type))];
-    let html = `<div class="card"><h2>${t.lists}</h2>`;
+    const ty = this._sset;
+    let html = "";
+    if (ty === "general") {
+      const ids = this._snap.settings?.person_ids || [];
+      const all = this._allPeople();
+      html += `<div class="card"><h2>${t.people_title}</h2><div class="hint">${esc(t.people_hint)}</div>
+        <div class="avs lg">${all.length ? all.map((p) => this._avatar(p, { on: ids.includes(p.id), attr: `data-gp="${esc(p.id)}"` })).join("") : esc(t.no_people)}</div></div>`;
+      html += `<div class="card"><h2>${t.backup}</h2><div class="line"><button class="btn small" id="bk-export">${t.export}</button>
+        <button class="btn small secondary" id="bk-import">${t.import}</button><input type="file" id="bk-file" accept="application/json,.json" hidden></div></div>`;
+      return html;
+    }
+    const lists = this._snap.lists.filter((l) => l.type === ty);
+    const people = this._people();
+    html += `<div class="card"><h2>${t.lists} · ${esc(t.rub[ty])}</h2>`;
     for (const l of lists) {
-      html += `<div class="line" data-list-row="${l.id}"><input type="text" data-list-name value="${esc(l.name)}">
-        <span title="${esc(this._typeLabel(l.type))}" class="who">${esc(this._typeLabel(l.type))}</span>
+      html += `<div class="line" data-list-row="${l.id}"><input type="color" data-list-color value="${esc(this._color(l))}" title="${esc(t.color)}"><input type="text" data-list-name value="${esc(l.name)}">
         <span title="${esc(t.cleanup)}">🧹</span><input type="number" min="0" style="width:70px" data-list-cleanup value="${l.cleanup_days}" title="${esc(t.cleanup)}">
-        ${l.type !== "shopping" ? `<button class="icon" data-list-tpl title="${esc(t.save_tpl)}">💾</button>` : ""}
+        ${ty !== "shopping" ? `<button class="icon" data-list-tpl title="${esc(t.save_tpl)}">💾</button>` : ""}
         <button class="icon" data-list-del title="${t.delete}">🗑</button>
-        ${l.type !== "shopping" ? `<input type="text" data-list-persons style="flex-basis:100%" placeholder="${esc(t.persons)}" value="${esc((l.persons || []).join(", "))}" title="${esc(t.persons)}">` : ""}</div>`;
+        ${people.length ? `<div class="avs" style="flex-basis:100%" title="${esc(t.assigned)}">${people.map((p) => this._avatar(p, { on: (l.persons || []).includes(p.id), attr: `data-lp="${esc(p.id)}"` })).join("")}</div>` : ""}</div>`;
     }
-    const tpls = this._snap.templates || [];
+    const tpls = (this._snap.templates || []).filter((x) => x.type === ty);
     html += `<div class="line"><input type="text" id="nl-name" placeholder="${esc(t.list_name)}">
-      <select id="nl-type">${["shopping", "packing", "todo"].map((ty) => `<option value="${ty}">${esc(this._typeLabel(ty))}</option>`).join("")}</select>
-      <select id="nl-tpl" hidden><option value="">${esc(t.no_tpl)}</option>${tpls.map((x) => `<option value="${x.id}" data-type="${x.type}">${esc(x.name)} (${x.count})</option>`).join("")}</select>
+      ${ty !== "shopping" && tpls.length ? `<select id="nl-tpl"><option value="">${esc(t.no_tpl)}</option>${tpls.map((x) => `<option value="${x.id}">${esc(x.name)} (${x.count})</option>`).join("")}</select>` : ""}
       <button class="btn small" id="nl-add">${t.new_list}</button></div></div>`;
-    html += `<div class="card"><h2>${t.templates}</h2>`;
-    if (!tpls.length) html += `<div class="hint">${esc(t.no_templates)}</div>`;
-    for (const x of tpls) {
-      html += `<div class="line" data-tpl-row="${x.id}"><input type="text" data-tpl-name value="${esc(x.name)}">
-        <span class="who">${esc(this._typeLabel(x.type))} · ${x.count} ${esc(t.items_n)}</span>
-        <button class="icon" data-tpl-del title="${t.delete}">🗑</button></div>`;
+    if (ty !== "shopping") {
+      html += `<div class="card"><h2>${t.templates}</h2>`;
+      if (!tpls.length) html += `<div class="hint">${esc(t.no_templates)}</div>`;
+      for (const x of tpls) {
+        html += `<div class="line" data-tpl-row="${x.id}"><input type="text" data-tpl-name value="${esc(x.name)}">
+          <span class="who">${x.count} ${esc(t.items_n)}</span>
+          <button class="icon" data-tpl-del title="${t.delete}">🗑</button></div>`;
+      }
+      html += `</div>`;
     }
-    html += `</div>`;
-    for (const type of types) {
-      const cats = this._snap.categories.filter((c) => c.type === type);
-      html += `<div class="card"><h2>${t.categories} · ${esc(this._typeLabel(type))}</h2>`;
-      cats.forEach((c, i) => {
-        html += `<div class="line" data-cat-row="${c.id}"><input type="color" data-cat-color value="${esc(c.color)}">
-          <input type="text" data-cat-name value="${esc(c.name)}">
-          <button class="icon" data-cat-up title="${t.up}" ${i === 0 ? "disabled" : ""}>▲</button>
-          <button class="icon" data-cat-down title="${t.down}" ${i === cats.length - 1 ? "disabled" : ""}>▼</button>
-          <button class="icon" data-cat-del title="${t.delete}">🗑</button></div>`;
-      });
-      html += `<div class="line"><input type="color" id="nc-color" value="#2196F3"><input type="text" id="nc-name" placeholder="${esc(t.cat_name)}" data-type="${type}">
-        <button class="btn small" id="nc-add">${t.add_category}</button></div>
-        <div class="line"><button class="btn small secondary" id="restore" data-type="${type}">${t.restore}</button></div></div>`;
-    }
+    const cats = this._snap.categories.filter((c) => c.type === ty);
+    html += `<div class="card"><h2>${t.categories} · ${esc(t.rub[ty])}</h2>`;
+    cats.forEach((c, i) => {
+      html += `<div class="line" data-cat-row="${c.id}"><input type="color" data-cat-color value="${esc(c.color)}">
+        <input type="text" data-cat-name value="${esc(c.name)}">
+        <button class="icon" data-cat-up title="${t.up}" ${i === 0 ? "disabled" : ""}>▲</button>
+        <button class="icon" data-cat-down title="${t.down}" ${i === cats.length - 1 ? "disabled" : ""}>▼</button>
+        <button class="icon" data-cat-del title="${t.delete}">🗑</button></div>`;
+    });
+    html += `<div class="line"><input type="color" id="nc-color" value="#2196F3"><input type="text" id="nc-name" placeholder="${esc(t.cat_name)}" data-type="${ty}">
+      <button class="btn small" id="nc-add">${t.add_category}</button></div>
+      <div class="line"><button class="btn small secondary" id="restore" data-type="${ty}">${t.restore}</button></div></div>`;
     for (const l of lists) {
       const seq = this._routeSeq(l);
       html += `<div class="card" data-route="${l.id}"><h2>${t.route} · ${esc(l.name)}</h2><div class="hint">${esc(t.route_hint)}</div>`;
@@ -655,8 +708,6 @@ class ClickListPanel extends HTMLElement {
       });
       html += `<div class="line"><button class="btn small secondary" data-route-reset>${t.route_reset}</button></div></div>`;
     }
-    html += `<div class="card"><h2>${t.backup}</h2><div class="line"><button class="btn small" id="bk-export">${t.export}</button>
-      <button class="btn small secondary" id="bk-import">${t.import}</button><input type="file" id="bk-file" accept="application/json,.json" hidden></div></div>`;
     return html;
   }
 
@@ -677,8 +728,12 @@ class ClickListPanel extends HTMLElement {
       row.querySelector("[data-list-name]").onchange = (e) => this._manage("list_update", { list_id: id, name: e.target.value });
       row.querySelector("[data-list-cleanup]").onchange = (e) => this._manage("list_update", { list_id: id, cleanup_days: Math.max(0, parseInt(e.target.value || "0", 10)) });
       row.querySelector("[data-list-del]").onclick = () => { if (confirm(t.confirm_list)) this._manage("list_delete", { list_id: id }); };
-      const per = row.querySelector("[data-list-persons]");
-      if (per) per.onchange = () => this._manage("list_update", { list_id: id, persons: per.value.split(",").map((x) => x.trim()).filter(Boolean) });
+      row.querySelector("[data-list-color]").onchange = (e) => this._manage("list_update", { list_id: id, color: e.target.value });
+      row.querySelectorAll("[data-lp]").forEach((b) => b.onclick = () => {
+        const cur = (this._snap.lists.find((l) => l.id === id)?.persons || []).filter((p) => p.startsWith("person."));
+        const pid = b.dataset.lp;
+        this._manage("list_update", { list_id: id, persons: cur.includes(pid) ? cur.filter((p) => p !== pid) : [...cur, pid] });
+      });
       const tpl = row.querySelector("[data-list-tpl]");
       if (tpl) tpl.onclick = async () => {
         const name = prompt(t.tpl_name, row.querySelector("[data-list-name]").value);
@@ -690,20 +745,17 @@ class ClickListPanel extends HTMLElement {
       row.querySelector("[data-tpl-name]").onchange = (e) => this._manage("template_rename", { template_id: id, name: e.target.value });
       row.querySelector("[data-tpl-del]").onclick = () => { if (confirm(t.confirm_tpl)) this._manage("template_delete", { template_id: id }); };
     });
-    const typeSel = root.querySelector("#nl-type"), tplSel = root.querySelector("#nl-tpl");
-    const syncTpl = () => {
-      let any = false;
-      for (const o of tplSel.options) { if (!o.value) continue; o.hidden = o.dataset.type !== typeSel.value; any = any || !o.hidden; }
-      tplSel.hidden = !any; if (!any) tplSel.value = "";
-      else if (tplSel.selectedOptions[0]?.hidden) tplSel.value = "";
-    };
-    typeSel.onchange = syncTpl; syncTpl();
+    root.querySelectorAll("[data-gp]").forEach((b) => b.onclick = () => {
+      const cur = this._snap.settings?.person_ids || [], pid = b.dataset.gp;
+      this._manage("settings_update", { person_ids: cur.includes(pid) ? cur.filter((p) => p !== pid) : [...cur, pid] });
+    });
+    const tplSel = root.querySelector("#nl-tpl");
     const add = root.querySelector("#nl-add");
     if (add) add.onclick = async () => {
       const name = root.querySelector("#nl-name").value.trim();
       if (name) {
-        const res = await this._manage("list_create", { type: root.querySelector("#nl-type").value, name, template_id: tplSel.hidden ? undefined : tplSel.value || undefined });
-        if (res?.id) { this._type = root.querySelector("#nl-type").value; localStorage.setItem("clicklist.type", this._type); this._listId = res.id; }
+        const res = await this._manage("list_create", { type: this._sset, name, template_id: tplSel?.value || undefined });
+        if (res?.id) { this._type = this._sset; localStorage.setItem("clicklist.type", this._type); this._listId = res.id; }
       }
     };
     root.querySelectorAll("[data-cat-row]").forEach((row) => {
@@ -740,7 +792,8 @@ class ClickListPanel extends HTMLElement {
       });
       card.querySelector("[data-route-reset]").onclick = () => save([]);
     });
-    root.querySelector("#bk-export").onclick = async () => {
+    const bkx = root.querySelector("#bk-export");
+    if (bkx) bkx.onclick = async () => {
       const data = await this._hass.callWS({ type: "clicklist/export" }).catch((e) => this._toast(e.message));
       if (!data) return;
       const a = document.createElement("a");
@@ -749,8 +802,8 @@ class ClickListPanel extends HTMLElement {
       a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
     };
     const file = root.querySelector("#bk-file");
-    root.querySelector("#bk-import").onclick = () => file.click();
-    file.onchange = async () => {
+    if (file) root.querySelector("#bk-import").onclick = () => file.click();
+    if (file) file.onchange = async () => {
       const f = file.files[0]; file.value = "";
       if (!f || !confirm(t.import_confirm)) return;
       try {

@@ -34,6 +34,7 @@ def snapshot(manager: Manager) -> dict[str, Any]:
         "categories": [c.to_dict() for c in sorted(d.categories.values(), key=lambda c: (c.type, c.sort))],
         "units": [u.to_dict() for u in d.units.values()],
         "items": [i.to_dict() for i in d.items.values()],
+        "settings": d.settings,
         "templates": [
             {"id": t.id, "type": t.type, "name": t.name, "count": len(t.items), "persons": t.persons}
             for t in sorted(d.templates.values(), key=lambda t: t.name.casefold())
@@ -119,6 +120,11 @@ def manage(manager: Manager, action: str, data: dict[str, Any]) -> dict[str, Any
         return {}
     if action == "template_delete":
         manager.delete_template(data["template_id"])
+        return {}
+    if action == "settings_update":
+        ids = data.get("person_ids")
+        if isinstance(ids, list):
+            manager.update_settings(person_ids=[str(i) for i in dict.fromkeys(ids) if str(i).startswith("person.")])
         return {}
     if action == "import":
         manager.import_backup(data["backup"])

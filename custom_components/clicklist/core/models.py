@@ -8,6 +8,7 @@ from typing import Any
 
 PRIORITIES = ("high", "normal", "low")
 TYPES = ("shopping", "packing", "todo")
+LIST_COLORS = ("#039BE5", "#43A047", "#F57C00", "#8E24AA", "#E53935", "#00897B", "#5E35B1", "#D81B60", "#6D4C41", "#546E7A")
 
 
 def new_id() -> str:
@@ -117,6 +118,7 @@ class Data:
     items: dict[str, Item] = field(default_factory=dict)
     deleted_defaults: dict[str, list[str]] = field(default_factory=dict)
     templates: dict[str, Template] = field(default_factory=dict)
+    settings: dict[str, Any] = field(default_factory=dict)  # z. B. person_ids
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -127,6 +129,7 @@ class Data:
             "items": [i.to_dict() for i in self.items.values()],
             "deleted_defaults": self.deleted_defaults,
             "templates": [t.to_dict() for t in self.templates.values()],
+            "settings": self.settings,
         }
 
     @classmethod
@@ -142,4 +145,5 @@ class Data:
             items=load(Item, "items"),
             deleted_defaults={k: list(v) for k, v in raw.get("deleted_defaults", {}).items()},
             templates=load(Template, "templates"),
+            settings=dict(raw.get("settings", {})),
         )
