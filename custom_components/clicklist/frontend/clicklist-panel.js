@@ -75,7 +75,7 @@ ${STEPPER_CSS}
 [hidden] { display:none !important; }
 .wrap { max-width:720px; margin:0 auto; padding:0 12px 80px; }
 header { position:sticky; top:0; z-index:3; background:var(--app-header-background-color, var(--primary-color)); color:var(--app-header-text-color, #fff); display:flex; align-items:center; gap:8px; padding:8px 12px; }
-header h1 { font-size:20px; font-weight:500; margin:0; flex:1; }
+header h1 { font-size:20px; font-weight:500; margin:0; flex:0 1 auto; white-space:nowrap; }
 header button { background:none; border:none; color:inherit; font-size:22px; cursor:pointer; padding:6px 8px; border-radius:8px; }
 header button:hover { background:rgba(255,255,255,.15); }
 .tabs { display:flex; gap:6px; overflow-x:auto; padding:10px 0 4px; }
@@ -137,7 +137,7 @@ header button.on { background:rgba(255,255,255,.25); }
 .hint { font-size:12px; opacity:.65; margin-bottom:6px; }
 header { border-bottom:3px solid var(--primary-color); }
 header { container-type:inline-size; }
-.types { display:flex; flex:1; gap:4px; justify-content:center; min-width:0; overflow-x:auto; scrollbar-width:none; }
+.types { display:flex; flex:1 1 auto; gap:4px; justify-content:center; justify-content:safe center; min-width:0; overflow-x:auto; scrollbar-width:none; }
 .types::-webkit-scrollbar { display:none; }
 header > button { flex-shrink:0; }
 .type { flex-shrink:0; display:flex; align-items:center; gap:6px; border:none; background:transparent; color:inherit; padding:6px 12px; border-radius:18px; font-size:14px; cursor:pointer; white-space:nowrap; }
@@ -145,6 +145,7 @@ header > button { flex-shrink:0; }
 .type.active, .type.active:hover { background:var(--primary-color); color:var(--text-primary-color,#fff); }
 @container (max-width:900px) { header h1 { display:none; } }
 @container (max-width:620px) { .type span { display:none; } .type.active span { display:inline; } }
+@container (max-width:820px) { .types.n4 .type span { display:none; } .types.n4 .type.active span { display:inline; } }
 .tab { border-left-width:5px; border-left-color:var(--lc, var(--divider-color)); display:flex; align-items:center; gap:6px; flex-shrink:0; }
 .tab.active { background:var(--lc, var(--primary-color)); border-color:var(--lc, var(--primary-color)); color:#fff; }
 .av { width:28px; height:28px; border-radius:50%; border:2px solid var(--divider-color); background:var(--secondary-background-color); color:var(--primary-text-color); font-size:12px; font-weight:700; display:flex; align-items:center; justify-content:center; overflow:hidden; padding:0; cursor:pointer; flex:none; filter:grayscale(1); opacity:.7; }
@@ -429,7 +430,7 @@ class ClickListPanel extends HTMLElement {
     const btn = (ty, icon, label) => `<button class="type ${ty === cur ? "active" : ""}" data-type="${ty}" title="${esc(label)}"><ha-icon icon="${icon}"></ha-icon><span>${esc(label)}</span></button>`;
     const types = TYPES.map((ty) => btn(ty, TYPE_ICON[ty], t.rub[ty])).join("") + (settings ? btn("general", "mdi:cog-outline", t.general) : "");
     h.innerHTML = `${this._narrow ? `<button id="menu" title="${t.menu}">☰</button>` : ""}
-      <h1>${esc(t.title)}</h1><div class="types">${types}</div>
+      <h1>${esc(t.title)}</h1><div class="types ${settings ? "n4" : ""}">${types}</div>
       ${settings ? "" : `<button id="shopbtn" class="${this._shop ? "on" : ""}" title="${esc(t.shop)}">🛒</button>`}
       <button id="toggle" title="${settings ? t.back : t.settings}">${settings ? "✕" : "⚙"}</button>`;
     h.querySelector("#menu")?.addEventListener("click", () =>

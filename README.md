@@ -6,7 +6,15 @@
 
 Shopping lists, packing lists and to-do lists for Home Assistant – local, fast and family-friendly. Built to replace phone apps like "Buy Me A Pie!".
 
-<!-- SCREENSHOTS -->
+<p align="center">
+  <img src="docs/screenshots/shopping.png" alt="Shopping list with categories, list colours and people" width="49%">
+  <img src="docs/screenshots/shopping-mode.png" alt="Shopping mode with progress bar" width="49%">
+</p>
+<p align="center">
+  <img src="docs/screenshots/packing.png" alt="Packing list with progress" width="32%">
+  <img src="docs/screenshots/todo.png" alt="To-do list with due dates" width="32%">
+  <img src="docs/screenshots/edit-dialog.png" alt="Edit dialog with quantity stepper" width="32%">
+</p>
 
 ## Features
 

@@ -6,7 +6,15 @@
 
 Einkaufslisten, Packlisten und To-do-Listen für Home Assistant – lokal, schnell und familientauglich. Gedacht als Ersatz für Handy-Apps wie „Buy Me A Pie!".
 
-<!-- SCREENSHOTS -->
+<p align="center">
+  <img src="docs/screenshots/shopping.png" alt="Einkaufsliste mit Kategorien, Listenfarben und Personen" width="49%">
+  <img src="docs/screenshots/shopping-mode.png" alt="Einkaufsmodus mit Fortschrittsbalken" width="49%">
+</p>
+<p align="center">
+  <img src="docs/screenshots/packing.png" alt="Packliste mit Fortschritt" width="32%">
+  <img src="docs/screenshots/todo.png" alt="ToDo-Liste mit Fälligkeiten" width="32%">
+  <img src="docs/screenshots/edit-dialog.png" alt="Bearbeiten-Dialog mit Mengen-Stepper" width="32%">
+</p>
 
 ## Funktionen
 

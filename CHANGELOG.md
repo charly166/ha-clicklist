@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.5
+- Einstellungen: Kopfzeile schneidet die Rubriken nicht mehr ab (Titel und Rubrik-Leiste teilen den Platz nicht mehr hälftig; bei wenig Platz zeigt nur die aktive Rubrik ihren Namen)
+- README mit Screenshots
+
 ## 0.9.4
 - Kein seitliches Springen mehr zwischen kurzen und langen Listen: Die Scrollleiste bleibt immer sichtbar, die zentrierte Spalte behält ihre Position
 - Listen-Tabs wieder mit dem Farbrand links (Farbpunkt aus 0.9.3 zurückgenommen)
