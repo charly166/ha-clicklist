@@ -91,6 +91,17 @@ class ListColorAndSettingsTest(unittest.TestCase):
         self.assertTrue(lst.color)
         self.assertEqual(len({l.color for l in self.m.data.lists.values()}), 2)
 
+    def test_reorder_lists(self):
+        ids = [next(iter(self.m.data.lists))]
+        for n in ("B", "C"):
+            ids.append(api.manage(self.m, "list_create", {"type": "shopping", "name": n})["id"])
+        names = lambda: [l["id"] for l in api.snapshot(self.m)["lists"]]
+        self.assertEqual(names(), ids)
+        api.manage(self.m, "list_reorder", {"list_ids": [ids[2], ids[0], ids[1]]})
+        self.assertEqual(names(), [ids[2], ids[0], ids[1]])
+        d = api.manage(self.m, "list_create", {"type": "todo", "name": "D"})["id"]
+        self.assertEqual(names()[-1], d)
+
     def test_person_settings_roundtrip_and_backup(self):
         api.manage(self.m, "settings_update", {"person_ids": ["person.anna", "person.anna", "light.x", "person.ben"]})
         self.assertEqual(api.snapshot(self.m)["settings"]["person_ids"], ["person.anna", "person.ben"])

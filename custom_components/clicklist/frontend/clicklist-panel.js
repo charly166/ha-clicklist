@@ -685,13 +685,13 @@ class ClickListPanel extends HTMLElement {
     const lists = this._snap.lists.filter((l) => l.type === ty);
     const people = this._people();
     html += `<div class="card"><h2>${t.lists} · ${esc(t.rub[ty])}</h2>`;
-    for (const l of lists) {
-      html += `<div class="line" data-list-row="${l.id}"><input type="color" data-list-color value="${esc(this._color(l))}" title="${esc(t.color)}"><input type="text" data-list-name value="${esc(l.name)}">
+    lists.forEach((l, i) => {
+      html += `<div class="line" data-list-row="${l.id}"><button class="icon" data-list-up title="${t.up}" ${i === 0 ? "disabled" : ""}>▲</button><button class="icon" data-list-down title="${t.down}" ${i === lists.length - 1 ? "disabled" : ""}>▼</button><input type="color" data-list-color value="${esc(this._color(l))}" title="${esc(t.color)}"><input type="text" data-list-name value="${esc(l.name)}">
         <span title="${esc(t.cleanup)}">🧹</span><input type="number" min="0" style="width:70px" data-list-cleanup value="${l.cleanup_days}" title="${esc(t.cleanup)}">
         ${ty !== "shopping" ? `<button class="icon" data-list-tpl title="${esc(t.save_tpl)}">💾</button>` : ""}
         <button class="icon" data-list-del title="${t.delete}">🗑</button>
         ${people.length ? `<div class="avs" style="flex-basis:100%" title="${esc(t.assigned)}">${people.map((p) => this._avatar(p, { on: (l.persons || []).includes(p.id), attr: `data-lp="${esc(p.id)}"` })).join("")}</div>` : ""}</div>`;
-    }
+    });
     const tpls = (this._snap.templates || []).filter((x) => x.type === ty);
     html += `<div class="line"><input type="text" id="nl-name" placeholder="${esc(t.list_name)}">
       ${ty !== "shopping" && tpls.length ? `<select id="nl-tpl"><option value="">${esc(t.no_tpl)}</option>${tpls.map((x) => `<option value="${x.id}">${esc(x.name)} (${x.count})</option>`).join("")}</select>` : ""}
@@ -748,6 +748,15 @@ class ClickListPanel extends HTMLElement {
       row.querySelector("[data-list-name]").onchange = (e) => this._manage("list_update", { list_id: id, name: e.target.value });
       row.querySelector("[data-list-cleanup]").onchange = (e) => this._manage("list_update", { list_id: id, cleanup_days: Math.max(0, parseInt(e.target.value || "0", 10)) });
       row.querySelector("[data-list-del]").onclick = () => { if (confirm(t.confirm_list)) this._manage("list_delete", { list_id: id }); };
+      const move = (dir) => {
+        const ids = this._snap.lists.filter((l) => l.type === this._sset).map((l) => l.id);
+        const i = ids.indexOf(id), j = i + dir;
+        if (j < 0 || j >= ids.length) return;
+        [ids[i], ids[j]] = [ids[j], ids[i]];
+        this._manage("list_reorder", { list_ids: ids });
+      };
+      row.querySelector("[data-list-up]").onclick = () => move(-1);
+      row.querySelector("[data-list-down]").onclick = () => move(1);
       row.querySelector("[data-list-color]").onchange = (e) => this._manage("list_update", { list_id: id, color: e.target.value });
       row.querySelectorAll("[data-lp]").forEach((b) => b.onclick = () => {
         const cur = (this._snap.lists.find((l) => l.id === id)?.persons || []).filter((p) => p.startsWith("person."));

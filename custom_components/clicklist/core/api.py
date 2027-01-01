@@ -12,7 +12,7 @@ from .models import ClickListError
 def snapshot(manager: Manager) -> dict[str, Any]:
     d = manager.data
     lists = []
-    for lst in sorted(d.lists.values(), key=lambda x: (x.created_at, x.name.casefold())):
+    for lst in sorted(d.lists.values(), key=lambda x: (x.sort, x.created_at, x.name.casefold())):
         view = manager.grouped(lst.id)
         open_products = {i.product_id for g in view["groups"] for i in g["items"] if i.product_id}
         lists.append({
@@ -100,6 +100,9 @@ def manage(manager: Manager, action: str, data: dict[str, Any]) -> dict[str, Any
         extra = {k: data[k] for k in ("color", "icon", "category_order", "hidden_categories", "cleanup_days", "persons") if k in data}
         if extra:
             manager.update_list(data["list_id"], **extra)
+        return {}
+    if action == "list_reorder":
+        manager.reorder_lists([str(i) for i in data["list_ids"]])
         return {}
     if action == "list_delete":
         manager.delete_list(data["list_id"])

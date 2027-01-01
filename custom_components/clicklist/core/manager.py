@@ -98,6 +98,10 @@ class Manager:
         self._changed(list_id)
         return lst
 
+    def reorder_lists(self, list_ids: list[str]) -> None:
+        ops.reorder_lists(self.data, list_ids)
+        self._changed(None, lists=True)
+
     def update_settings(self, **changes) -> dict:
         self.data.settings.update(changes)
         self._changed(None, lists=True)

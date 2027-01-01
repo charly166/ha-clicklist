@@ -72,6 +72,7 @@ class ClickList(_Model):
     hidden_categories: list[str] = field(default_factory=list)
     cleanup_days: int = 7
     persons: list[str] = field(default_factory=list)
+    sort: int = 0
     created_at: str = ""
 
 

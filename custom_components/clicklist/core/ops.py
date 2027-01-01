@@ -27,9 +27,16 @@ def create_list(data: Data, type_: str, name: str, now: datetime, *, lang: str =
     if not extra.get("color"):  # jede neue Liste bekommt die nächste Farbe der Palette
         used = {x.color for x in data.lists.values()}
         extra["color"] = next((c for c in LIST_COLORS if c not in used), LIST_COLORS[len(data.lists) % len(LIST_COLORS)])
+    extra.setdefault("sort", max((x.sort for x in data.lists.values()), default=-1) + 1)  # neue Liste ans Ende
     lst = ClickList(id=new_id(), type=type_, name=name, created_at=learning.iso(now), **extra)
     data.lists[lst.id] = lst
     return lst
+
+
+def reorder_lists(data: Data, list_ids: list[str]) -> None:
+    """Setzt die Reihenfolge der genannten Listen (Position in der Liste = Sortierwert)."""
+    for i, list_id in enumerate(list_ids):
+        _list(data, list_id).sort = i
 
 
 def assign_list_colors(data: Data) -> None:

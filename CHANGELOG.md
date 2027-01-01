@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.9.0
+- Reihenfolge der Listen änderbar: ▲/▼ je Liste in den Einstellungen der Rubrik; neue Listen kommen ans Ende
+
 ## 0.8.1
 - Eintrag bearbeiten: Menge und Einheit mit dem gleichen Stepper (− / Menge / +) wie beim Hinzufügen
 - Auswahllisten (Kategorie, Priorität, Vorlage) mit runden Ecken passend zum Design (Chrome/Edge 135+, sonst Standard-Dropdown)
