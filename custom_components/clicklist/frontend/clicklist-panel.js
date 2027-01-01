@@ -145,8 +145,10 @@ header > button { flex-shrink:0; }
 .type.active, .type.active:hover { background:var(--primary-color); color:var(--text-primary-color,#fff); }
 @container (max-width:900px) { header h1 { display:none; } }
 @container (max-width:620px) { .type span { display:none; } .type.active span { display:inline; } }
-.tab { border-left-width:5px; border-left-color:var(--lc, var(--divider-color)); display:flex; align-items:center; gap:6px; }
+.tab { display:flex; align-items:center; gap:8px; flex-shrink:0; }
+.tab::before { content:""; width:9px; height:9px; border-radius:50%; flex:none; background:var(--lc, var(--divider-color)); }
 .tab.active { background:var(--lc, var(--primary-color)); border-color:var(--lc, var(--primary-color)); color:#fff; }
+.tab.active::before { background:#fff; }
 .av { width:28px; height:28px; border-radius:50%; border:2px solid var(--divider-color); background:var(--secondary-background-color); color:var(--primary-text-color); font-size:12px; font-weight:700; display:flex; align-items:center; justify-content:center; overflow:hidden; padding:0; cursor:pointer; flex:none; filter:grayscale(1); opacity:.7; }
 .av img { width:100%; height:100%; object-fit:cover; display:block; }
 .av.on { filter:none; opacity:1; border-color:var(--primary-color); }

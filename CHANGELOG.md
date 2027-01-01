@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.9.3
+- Listen-Tabs: gleicher Aufbau für aktive und inaktive Tabs (Farbpunkt statt 5-px-Farbrand links) – kein optischer Versatz mehr zwischen der aktiven und den anderen Listen
+
 ## 0.9.2
 - Sicherheit: Eintrags-IDs werden serverseitig nur noch als 32 Hex-Zeichen akzeptiert (auch beim Backup-Import), Kategorie- und Listenfarben nur als `#RRGGBB`; im Frontend (Panel und Card) laufen alle IDs und Farben durch `esc()` – verhindert eingeschleustes HTML/Script in fremden Sitzungen
 - Der stündliche Aufräum-Lauf und das Speichern beim Entladen laufen jetzt im Event-Loop (`@callback` bzw. `async`) statt in einem Worker-Thread
