@@ -11,9 +11,12 @@ Einkaufslisten, Packlisten und To-do-Listen für Home Assistant – lokal, schne
   <img src="docs/screenshots/shopping-mode.png" alt="Einkaufsmodus mit Fortschrittsbalken" width="49%">
 </p>
 <p align="center">
-  <img src="docs/screenshots/packing.png" alt="Packliste mit Fortschritt" width="32%">
-  <img src="docs/screenshots/todo.png" alt="ToDo-Liste mit Fälligkeiten" width="32%">
-  <img src="docs/screenshots/edit-dialog.png" alt="Bearbeiten-Dialog mit Mengen-Stepper" width="32%">
+  <img src="docs/screenshots/packing.png" alt="Packliste mit Fortschritt" width="49%">
+  <img src="docs/screenshots/todo.png" alt="ToDo-Liste mit Fälligkeiten" width="49%">
+</p>
+<p align="center">
+  <img src="docs/screenshots/edit-dialog.png" alt="Bearbeiten-Dialog mit Mengen-Stepper" width="49%">
+  <img src="docs/screenshots/settings.png" alt="Einstellungen je Rubrik: Listen, Farben, Reihenfolge und Personen" width="49%">
 </p>
 
 ## Funktionen

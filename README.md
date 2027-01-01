@@ -11,9 +11,12 @@ Shopping lists, packing lists and to-do lists for Home Assistant – local, fast
   <img src="docs/screenshots/shopping-mode.png" alt="Shopping mode with progress bar" width="49%">
 </p>
 <p align="center">
-  <img src="docs/screenshots/packing.png" alt="Packing list with progress" width="32%">
-  <img src="docs/screenshots/todo.png" alt="To-do list with due dates" width="32%">
-  <img src="docs/screenshots/edit-dialog.png" alt="Edit dialog with quantity stepper" width="32%">
+  <img src="docs/screenshots/packing.png" alt="Packing list with progress" width="49%">
+  <img src="docs/screenshots/todo.png" alt="To-do list with due dates" width="49%">
+</p>
+<p align="center">
+  <img src="docs/screenshots/edit-dialog.png" alt="Edit dialog with quantity stepper" width="49%">
+  <img src="docs/screenshots/settings.png" alt="Settings per area: lists, colours, order and people" width="49%">
 </p>
 
 ## Features
