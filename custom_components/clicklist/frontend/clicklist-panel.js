@@ -118,6 +118,9 @@ header button:hover { background:rgba(255,255,255,.15); }
 .modal h2 { margin:0 0 12px; font-size:18px; }
 .modal label { display:block; margin:10px 0 4px; font-size:13px; opacity:.75; }
 .modal input[type=text], .modal input[type=number], .modal select { width:100%; }
+.modal .stepper { width:fit-content; }
+.modal .stepper .s-val { width:58px; padding:0; border:none; background:none; border-radius:0; }
+.modal .stepper select.s-unit { width:auto; max-width:58px; padding:0; border:none; background:none; appearance:none; -webkit-appearance:none; }
 .modal .buttons { display:flex; gap:8px; margin-top:16px; justify-content:flex-end; }
 .modal .check { display:flex; align-items:center; gap:8px; margin-top:12px; font-size:14px; }
 .modal .check input { width:auto; }
@@ -159,6 +162,18 @@ header { border-bottom:3px solid var(--primary-color); }
 .prio-high { color:var(--error-color,#db4437); font-weight:700; margin-right:4px; }
 .prio-low { opacity:.6; margin-right:4px; }
 .who { background:color-mix(in srgb, var(--primary-color) 25%, transparent); border-radius:12px; padding:2px 10px; font-size:12px; white-space:nowrap; }
+/* Auswahllisten: runde, zum Design passende Dropdowns (Chrome/Edge 135+; sonst bleibt das Standard-Dropdown) */
+@supports (appearance: base-select) {
+  .modal select, .line select, #prio { appearance:base-select; cursor:pointer; }
+  .modal select::picker(select), .line select::picker(select), #prio::picker(select) {
+    appearance:base-select; border:1px solid var(--divider-color); border-radius:14px; padding:6px;
+    background:var(--card-background-color); color:var(--primary-text-color); box-shadow:0 8px 24px rgba(0,0,0,.4);
+  }
+  .modal select option, .line select option, #prio option { padding:10px 12px; border-radius:10px; font-size:15px; cursor:pointer; }
+  .modal select option:hover, .line select option:hover, #prio option:hover { background:var(--secondary-background-color); }
+  .modal select option:checked, .line select option:checked, #prio option:checked { background:color-mix(in srgb, var(--primary-color) 25%, transparent); }
+  .modal select::picker-icon, .line select::picker-icon, #prio::picker-icon { color:var(--secondary-text-color); }
+}
 .status { text-align:center; padding:6px; font-size:13px; background:var(--warning-color,#f5a623); color:#000; }
 `;
 
@@ -609,14 +624,12 @@ class ClickListPanel extends HTMLElement {
     const t = this.t;
     const cats = (this._data().categories).filter((c) => c.type === list.type);
     const units = this._data().units;
-    const step = (units.find((u) => u.id === it.unit_id)?.step) || 1;
     const shopping = list.type === "shopping";
     const modal = this.shadowRoot.querySelector("#modal");
     modal.innerHTML = `<div class="overlay"><div class="modal">
       <h2>${esc(t.edit)}</h2>
       <label>${t.name}</label><input type="text" id="e-name" value="${esc(it.name)}">
-      ${shopping ? `<label>${t.qty}</label><input type="number" id="e-qty" min="0" step="${step < 1 ? "any" : step}" value="${it.qty}">
-      <label>${t.unit}</label><select id="e-unit">${units.map((u) => `<option value="${u.id}" ${u.id === it.unit_id ? "selected" : ""}>${esc(this._unitLabel(u.id))}</option>`).join("")}</select>` : ""}
+      ${shopping ? `<label>${t.qty}</label><div id="e-stepper"></div>` : ""}
       ${list.type === "todo" ? `<label>${t.due}</label><input type="date" id="e-due" value="${esc((it.due || "").slice(0, 10))}">
       <label>${t.prio}</label><select id="e-prio">${["high", "normal", "low"].map((k) => `<option value="${k}" ${k === (it.priority || "normal") ? "selected" : ""}>${esc(t.prios[k])}</option>`).join("")}</select>` : ""}
       <label>${t.category}</label><select id="e-cat">${cats.map((c) => `<option value="${c.id}" ${c.id === it.category_id ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select>
@@ -626,6 +639,13 @@ class ClickListPanel extends HTMLElement {
         <button class="btn secondary" id="e-cancel">${t.cancel}</button><button class="btn" id="e-save">${t.save}</button></div>
     </div></div>`;
     const q = (s) => modal.querySelector(s);
+    let stepper = null;
+    if (shopping) {
+      stepper = createStepper(document, {});
+      stepper.setUnits(units, (u) => this._unitLabel(u));
+      stepper.set(it.qty, it.unit_id);
+      q("#e-stepper").replaceWith(stepper.el);
+    }
     const close = () => { modal.innerHTML = ""; };
     q("#e-cancel").onclick = close;
     q(".overlay").addEventListener("mousedown", (e) => { if (e.target.classList.contains("overlay")) close(); });
@@ -633,9 +653,9 @@ class ClickListPanel extends HTMLElement {
     q("#e-save").onclick = async () => {
       const op = { op: "update", item_id: itemId, learn: q("#e-learn").checked, note: q("#e-note").value };
       if (shopping) {
-        const qty = parseFloat(q("#e-qty").value.replace(",", "."));
-        if (qty > 0 && qty !== it.qty) op.qty = qty;
-        if (q("#e-unit").value !== it.unit_id) op.unit_id = q("#e-unit").value;
+        const st = stepper.get();
+        if (st.qty > 0 && st.qty !== it.qty) op.qty = st.qty;
+        if (st.unit !== it.unit_id) op.unit_id = st.unit;
       }
       if (q("#e-due") && q("#e-due").value !== (it.due || "").slice(0, 10)) op.due = q("#e-due").value;
       if (q("#e-prio") && q("#e-prio").value !== (it.priority || "normal")) op.priority = q("#e-prio").value;
